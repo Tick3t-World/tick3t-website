@@ -1,1 +1,2 @@
 - [App Storage provisioning](app-storage-provisioning.md) — retry one generic internal setup failure once; explicit suspension errors use budget handling.
+- [API build race](api-build-race.md) — concurrent API workflow and E2E builds can delete the shared dist bundle before startup.
