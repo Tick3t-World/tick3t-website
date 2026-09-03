@@ -1,5 +1,6 @@
 import { Landmark, WalletCards } from "lucide-react";
 import { SiMastercard, SiTon, SiVisa } from "react-icons/si";
+import ecoCashLogo from "@assets/ecocash-logo-png_seeklogo-322045_1788429423713.png";
 
 interface PaymentMethodMarkProps {
   methodId: string;
@@ -9,7 +10,6 @@ interface PaymentMethodMarkProps {
 
 const brandMarkStyles: Record<string, string> = {
   Paynow: "bg-[#1f2937] text-white",
-  EcoCash: "bg-[#1f8a4c] text-white",
   OneMoney: "bg-[#f28c28] text-white",
 };
 
@@ -19,8 +19,24 @@ const PaymentMethodMark = ({ methodId, className = "h-5 w-5", compact = false }:
   const initialsSize = compact ? "text-[6px]" : "text-[10px]";
   const testId = `payment-method-mark-${methodId.toLowerCase().replace(/\s+/g, "-")}`;
 
-  if (methodId === "Paynow" || methodId === "EcoCash" || methodId === "OneMoney") {
-    const initials = methodId === "Paynow" ? "PN" : methodId === "EcoCash" ? "EC" : "OM";
+  if (methodId === "EcoCash") {
+    return (
+      <span
+        aria-hidden="true"
+        data-testid={testId}
+        className={`inline-flex ${compact ? "h-4 w-12" : "h-7 w-20"} shrink-0 items-center justify-center overflow-hidden rounded-md border border-slate-200 bg-white shadow-sm dark:border-slate-700`}
+      >
+        <img
+          src={ecoCashLogo}
+          alt=""
+          className="h-full w-full object-cover"
+        />
+      </span>
+    );
+  }
+
+  if (methodId === "Paynow" || methodId === "OneMoney") {
+    const initials = methodId === "Paynow" ? "PN" : "OM";
 
     return (
       <span

@@ -186,6 +186,9 @@ test.describe("Ticket Designer — end-to-end flow", () => {
     for (const method of ["paynow", "ecocash", "onemoney", "credit-card", "bank-transfer", "ton"]) {
       await expect(page.getByTestId(`payment-method-mark-${method}`)).toBeVisible();
     }
+    await expect(
+      page.getByTestId("payment-method-mark-ecocash").locator("img"),
+    ).toHaveAttribute("src", /ecocash-logo-png_seeklogo/);
 
     // → Step 6
     await page.getByRole("button", { name: /next/i }).last().click();
