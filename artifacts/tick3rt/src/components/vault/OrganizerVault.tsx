@@ -54,7 +54,7 @@ const OrganizerVault = () => {
             <Archive className="h-3.5 w-3.5" />
             Organiser inventory
           </div>
-          <h1 className="text-3xl font-bold tracking-tight">Organiser Vault</h1>
+          <h1 className="text-3xl font-bold tracking-tight">Ticket Inventory</h1>
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
             Track issued ticket batches, distribution progress, check-ins, and royalties earned when tickets are resold.
           </p>
