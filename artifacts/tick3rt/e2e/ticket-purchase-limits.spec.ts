@@ -222,4 +222,96 @@ test.describe("Server-enforced ticket purchase limits", () => {
     ).toBeEnabled();
     await attendee.context.close();
   });
+
+  test("enforces ticket-type inventory while sharing the event account limit", async ({
+    browser,
+  }) => {
+    const organizer = await authenticatedContext(browser, "organizer");
+    const duplicateTypes = await organizer.context.request.post("/api/events", {
+      data: {
+        title: "Duplicate ticket types",
+        date: "September 2, 2026",
+        time: "7:00 PM",
+        location: "Test Hall",
+        fullAddress: "2 Test Way",
+        description: "Tier validation verification",
+        image: "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=1200&h=600&fit=crop",
+        category: "Test",
+        total: 10,
+        price: 10,
+        currency: "USD",
+        tags: [],
+        amenities: [],
+        ticketTiers: [
+          { id: "vip-a", name: "VIP", description: "", price: 20, quantity: 2 },
+          { id: "vip-b", name: " vip ", description: "", price: 30, quantity: 2 },
+        ],
+      },
+    });
+    expect(duplicateTypes.status()).toBe(400);
+
+    const created = await organizer.context.request.post("/api/events", {
+      data: {
+        title: `Tier inventory ${Date.now()}`,
+        date: "September 2, 2026",
+        time: "7:00 PM",
+        location: "Test Hall",
+        fullAddress: "2 Test Way",
+        description: "Tier inventory verification",
+        image: "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=1200&h=600&fit=crop",
+        category: "Test",
+        total: 5,
+        price: 10,
+        currency: "USD",
+        purchaseLimitPerAccount: 3,
+        tags: [],
+        amenities: [],
+        ticketTiers: [
+          { id: "vip", name: "VIP", description: "VIP lounge", price: 25, quantity: 2 },
+          { id: "vvip", name: "VVIP", description: "Backstage access", price: 50, quantity: 1 },
+        ],
+      },
+    });
+    expect(created.status()).toBe(201);
+    const event = await created.json();
+    expect(event.ticketTiers).toEqual([
+      expect.objectContaining({ id: "general", quantity: 2, available: 2 }),
+      expect.objectContaining({ id: "vip", quantity: 2, available: 2 }),
+      expect.objectContaining({ id: "vvip", quantity: 1, available: 1 }),
+    ]);
+
+    const buyer = await authenticatedContext(browser);
+    const vipPurchase = await buyer.context.request.post(`/api/events/${event.id}/purchase`, {
+      data: { quantity: 2, tierId: "vip" },
+    });
+    expect(vipPurchase.status()).toBe(200);
+
+    const soldOutVip = await buyer.context.request.post(`/api/events/${event.id}/purchase`, {
+      data: { quantity: 1, tierId: "vip" },
+    });
+    expect(soldOutVip.status()).toBe(409);
+
+    const vvipPurchase = await buyer.context.request.post(`/api/events/${event.id}/purchase`, {
+      data: { quantity: 1, tierId: "vvip" },
+    });
+    expect(vvipPurchase.status()).toBe(200);
+
+    const overAccountLimit = await buyer.context.request.post(`/api/events/${event.id}/purchase`, {
+      data: { quantity: 1, tierId: "general" },
+    });
+    expect(overAccountLimit.status()).toBe(409);
+
+    const finalEvent = await organizer.context.request.get(`/api/events/${event.id}`);
+    await expect(finalEvent.json()).resolves.toMatchObject({
+      available: 2,
+      attendees: 3,
+      ticketTiers: [
+        { id: "general", available: 2 },
+        { id: "vip", available: 0 },
+        { id: "vvip", available: 0 },
+      ],
+    });
+
+    await closeAll(organizer.context, buyer.context);
+  });
 });

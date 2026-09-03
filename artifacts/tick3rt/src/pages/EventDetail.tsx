@@ -29,6 +29,7 @@ const MOCK_EVENTS: Record<string, {
   purchaseLimitPerAccount?: number;
   price?: number;
   currency?: string;
+  ticketTiers?: PublishedEventRecord["ticketTiers"];
 }> = {
   "1": {
     id: "1",
@@ -122,13 +123,35 @@ const EventDetail = () => {
   const [lastPurchaseQuantity, setLastPurchaseQuantity] = useState(0);
   const [isBuying, setIsBuying] = useState(false);
 
+  const basePrice = event.price ?? 89;
+  const tiers = event.ticketTiers?.length
+    ? event.ticketTiers.map((tier) => ({
+        id: tier.id,
+        name: tier.name,
+        price: tier.price,
+        perks: tier.description ? [tier.description] : [],
+        available: tier.available,
+      }))
+    : [{
+        id: "general",
+        name: "General Admission",
+        price: basePrice,
+        perks: ["Event access"],
+        available: event.available,
+      }];
+  const selectedTierData = tiers.find((tier) => tier.id === selectedTier) ?? tiers[0];
+
   const accountLimit = Number.isInteger(event.purchaseLimitPerAccount) && event.purchaseLimitPerAccount! > 0
     ? event.purchaseLimitPerAccount!
     : null;
   const remainingAccountAllowance = accountLimit === null
     ? null
     : Math.max(0, accountLimit - purchasedQuantity);
-  const maxPurchaseQuantity = Math.min(10, event.available, remainingAccountAllowance ?? 10);
+  const maxPurchaseQuantity = Math.min(
+    10,
+    selectedTierData?.available ?? event.available,
+    remainingAccountAllowance ?? 10,
+  );
   const hasReachedAccountLimit = remainingAccountAllowance === 0;
 
   useEffect(() => {
@@ -171,6 +194,12 @@ const EventDetail = () => {
   }, [id, user?.id]);
 
   useEffect(() => {
+    if (event.ticketTiers?.length && !event.ticketTiers.some((tier) => tier.id === selectedTier)) {
+      setSelectedTier(event.ticketTiers[0].id);
+    }
+  }, [event.ticketTiers, selectedTier]);
+
+  useEffect(() => {
     if (maxPurchaseQuantity > 0 && quantity > maxPurchaseQuantity) {
       setQuantity(maxPurchaseQuantity);
     }
@@ -194,14 +223,6 @@ const EventDetail = () => {
     });
   };
 
-  const basePrice = event.price ?? 89;
-  const tiers = [
-    { id: "general", name: "General Admission", price: basePrice, perks: ["Event access", "Standing area"] },
-    { id: "vip", name: "VIP", price: Math.round(basePrice * 2.1), perks: ["Priority entry", "VIP lounge", "Complimentary drink"] },
-    { id: "backstage", name: "Backstage Pass", price: Math.round(basePrice * 3.9), perks: ["All VIP perks", "Meet & greet", "Backstage access"] },
-  ];
-
-  const selectedTierData = tiers.find(t => t.id === selectedTier)!;
   const totalPrice = selectedTierData.price * quantity;
   const soldPercent = ((event.total - event.available) / event.total) * 100;
 
@@ -230,9 +251,24 @@ const EventDetail = () => {
 
     setIsBuying(true);
     try {
-      const status = await recordTicketPurchase(event.id, quantity);
+      const status = await recordTicketPurchase(
+        event.id,
+        quantity,
+        event.ticketTiers?.length ? selectedTierData.id : undefined,
+      );
       setPurchasedQuantity(status.purchasedQuantity);
       setServerAvailable(status.available);
+      setPublishedEvent((current) => current?.ticketTiers
+        ? {
+            ...current,
+            available: status.available,
+            ticketTiers: current.ticketTiers.map((tier) =>
+              tier.id === selectedTierData.id
+                ? { ...tier, available: Math.max(0, tier.available - quantity) }
+                : tier
+            ),
+          }
+        : current);
     } catch (error) {
       const errorData =
         typeof error === "object" &&
@@ -412,7 +448,8 @@ const EventDetail = () => {
                       <button
                         key={tier.id}
                         onClick={() => setSelectedTier(tier.id)}
-                        className={`w-full text-left p-3 rounded-lg border transition-all ${
+                        disabled={tier.available === 0}
+                        className={`w-full text-left p-3 rounded-lg border transition-all disabled:cursor-not-allowed disabled:opacity-50 ${
                           selectedTier === tier.id
                             ? "border-primary bg-primary/5 ring-1 ring-primary"
                             : "border-border hover:border-primary/50"
@@ -420,9 +457,15 @@ const EventDetail = () => {
                       >
                         <div className="flex justify-between items-center">
                           <span className="font-medium text-sm">{tier.name}</span>
-                          <span className="font-bold">${tier.price}</span>
+                          <span className="font-bold">
+                            {event.currency === "USD" ? "$" : `${event.currency ?? "USD"} `}
+                            {tier.price.toFixed(2)}
+                          </span>
                         </div>
                         <p className="text-xs text-muted-foreground mt-1">{tier.perks.join(" · ")}</p>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {tier.available === 0 ? "Sold out" : `${tier.available} remaining`}
+                        </p>
                       </button>
                     ))}
                   </div>

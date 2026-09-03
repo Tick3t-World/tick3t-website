@@ -183,6 +183,28 @@ export const getEventsResponseOnePriceMin = 0;
 
 export const getEventsResponseOneCurrencyMax = 10;
 
+export const getEventsResponseOneTicketTiersItemIdMax = 80;
+
+export const getEventsResponseOneTicketTiersItemNameMax = 80;
+
+export const getEventsResponseOneTicketTiersItemDescriptionMax = 240;
+
+export const getEventsResponseOneTicketTiersItemPriceMin = 0;
+
+
+export const getEventsResponseOneTicketTiersMax = 10;
+
+
+export const getEventsResponseTwoTicketTiersItemOneIdMax = 80;
+
+export const getEventsResponseTwoTicketTiersItemOneNameMax = 80;
+
+export const getEventsResponseTwoTicketTiersItemOneDescriptionMax = 240;
+
+export const getEventsResponseTwoTicketTiersItemOnePriceMin = 0;
+
+
+export const getEventsResponseTwoTicketTiersItemTwoAvailableMin = 0;
 
 
 
@@ -198,6 +220,13 @@ export const GetEventsResponseItem = zod.object({
   "total": zod.number().min(1),
   "price": zod.number().min(getEventsResponseOnePriceMin),
   "currency": zod.string().min(1).max(getEventsResponseOneCurrencyMax),
+  "ticketTiers": zod.array(zod.object({
+  "id": zod.string().min(1).max(getEventsResponseOneTicketTiersItemIdMax),
+  "name": zod.string().min(1).max(getEventsResponseOneTicketTiersItemNameMax),
+  "description": zod.string().max(getEventsResponseOneTicketTiersItemDescriptionMax),
+  "price": zod.number().min(getEventsResponseOneTicketTiersItemPriceMin),
+  "quantity": zod.number().min(1)
+})).max(getEventsResponseOneTicketTiersMax).optional(),
   "purchaseLimitPerAccount": zod.number().min(1).optional(),
   "tags": zod.array(zod.string()),
   "amenities": zod.array(zod.string())
@@ -207,7 +236,16 @@ export const GetEventsResponseItem = zod.object({
   "available": zod.number(),
   "organizer": zod.string(),
   "organizerId": zod.string(),
-  "isVerifiedOrganizer": zod.boolean()
+  "isVerifiedOrganizer": zod.boolean(),
+  "ticketTiers": zod.array(zod.object({
+  "id": zod.string().min(1).max(getEventsResponseTwoTicketTiersItemOneIdMax),
+  "name": zod.string().min(1).max(getEventsResponseTwoTicketTiersItemOneNameMax),
+  "description": zod.string().max(getEventsResponseTwoTicketTiersItemOneDescriptionMax),
+  "price": zod.number().min(getEventsResponseTwoTicketTiersItemOnePriceMin),
+  "quantity": zod.number().min(1)
+}).and(zod.object({
+  "available": zod.number().min(getEventsResponseTwoTicketTiersItemTwoAvailableMin)
+}))).optional()
 }))
 export const GetEventsResponse = zod.array(GetEventsResponseItem)
 
@@ -220,6 +258,17 @@ export const GetEventsResponse = zod.array(GetEventsResponseItem)
 export const createEventBodyPriceMin = 0;
 
 export const createEventBodyCurrencyMax = 10;
+
+export const createEventBodyTicketTiersItemIdMax = 80;
+
+export const createEventBodyTicketTiersItemNameMax = 80;
+
+export const createEventBodyTicketTiersItemDescriptionMax = 240;
+
+export const createEventBodyTicketTiersItemPriceMin = 0;
+
+
+export const createEventBodyTicketTiersMax = 10;
 
 
 
@@ -236,6 +285,13 @@ export const CreateEventBody = zod.object({
   "total": zod.number().min(1),
   "price": zod.number().min(createEventBodyPriceMin),
   "currency": zod.string().min(1).max(createEventBodyCurrencyMax),
+  "ticketTiers": zod.array(zod.object({
+  "id": zod.string().min(1).max(createEventBodyTicketTiersItemIdMax),
+  "name": zod.string().min(1).max(createEventBodyTicketTiersItemNameMax),
+  "description": zod.string().max(createEventBodyTicketTiersItemDescriptionMax),
+  "price": zod.number().min(createEventBodyTicketTiersItemPriceMin),
+  "quantity": zod.number().min(1)
+})).max(createEventBodyTicketTiersMax).optional(),
   "purchaseLimitPerAccount": zod.number().min(1).optional(),
   "tags": zod.array(zod.string()),
   "amenities": zod.array(zod.string())
@@ -247,6 +303,28 @@ export const createEventResponseOnePriceMin = 0;
 
 export const createEventResponseOneCurrencyMax = 10;
 
+export const createEventResponseOneTicketTiersItemIdMax = 80;
+
+export const createEventResponseOneTicketTiersItemNameMax = 80;
+
+export const createEventResponseOneTicketTiersItemDescriptionMax = 240;
+
+export const createEventResponseOneTicketTiersItemPriceMin = 0;
+
+
+export const createEventResponseOneTicketTiersMax = 10;
+
+
+export const createEventResponseTwoTicketTiersItemOneIdMax = 80;
+
+export const createEventResponseTwoTicketTiersItemOneNameMax = 80;
+
+export const createEventResponseTwoTicketTiersItemOneDescriptionMax = 240;
+
+export const createEventResponseTwoTicketTiersItemOnePriceMin = 0;
+
+
+export const createEventResponseTwoTicketTiersItemTwoAvailableMin = 0;
 
 
 
@@ -262,6 +340,13 @@ export const CreateEventResponse = zod.object({
   "total": zod.number().min(1),
   "price": zod.number().min(createEventResponseOnePriceMin),
   "currency": zod.string().min(1).max(createEventResponseOneCurrencyMax),
+  "ticketTiers": zod.array(zod.object({
+  "id": zod.string().min(1).max(createEventResponseOneTicketTiersItemIdMax),
+  "name": zod.string().min(1).max(createEventResponseOneTicketTiersItemNameMax),
+  "description": zod.string().max(createEventResponseOneTicketTiersItemDescriptionMax),
+  "price": zod.number().min(createEventResponseOneTicketTiersItemPriceMin),
+  "quantity": zod.number().min(1)
+})).max(createEventResponseOneTicketTiersMax).optional(),
   "purchaseLimitPerAccount": zod.number().min(1).optional(),
   "tags": zod.array(zod.string()),
   "amenities": zod.array(zod.string())
@@ -271,7 +356,16 @@ export const CreateEventResponse = zod.object({
   "available": zod.number(),
   "organizer": zod.string(),
   "organizerId": zod.string(),
-  "isVerifiedOrganizer": zod.boolean()
+  "isVerifiedOrganizer": zod.boolean(),
+  "ticketTiers": zod.array(zod.object({
+  "id": zod.string().min(1).max(createEventResponseTwoTicketTiersItemOneIdMax),
+  "name": zod.string().min(1).max(createEventResponseTwoTicketTiersItemOneNameMax),
+  "description": zod.string().max(createEventResponseTwoTicketTiersItemOneDescriptionMax),
+  "price": zod.number().min(createEventResponseTwoTicketTiersItemOnePriceMin),
+  "quantity": zod.number().min(1)
+}).and(zod.object({
+  "available": zod.number().min(createEventResponseTwoTicketTiersItemTwoAvailableMin)
+}))).optional()
 }))
 
 
@@ -288,6 +382,28 @@ export const getEventResponseOnePriceMin = 0;
 
 export const getEventResponseOneCurrencyMax = 10;
 
+export const getEventResponseOneTicketTiersItemIdMax = 80;
+
+export const getEventResponseOneTicketTiersItemNameMax = 80;
+
+export const getEventResponseOneTicketTiersItemDescriptionMax = 240;
+
+export const getEventResponseOneTicketTiersItemPriceMin = 0;
+
+
+export const getEventResponseOneTicketTiersMax = 10;
+
+
+export const getEventResponseTwoTicketTiersItemOneIdMax = 80;
+
+export const getEventResponseTwoTicketTiersItemOneNameMax = 80;
+
+export const getEventResponseTwoTicketTiersItemOneDescriptionMax = 240;
+
+export const getEventResponseTwoTicketTiersItemOnePriceMin = 0;
+
+
+export const getEventResponseTwoTicketTiersItemTwoAvailableMin = 0;
 
 
 
@@ -303,6 +419,13 @@ export const GetEventResponse = zod.object({
   "total": zod.number().min(1),
   "price": zod.number().min(getEventResponseOnePriceMin),
   "currency": zod.string().min(1).max(getEventResponseOneCurrencyMax),
+  "ticketTiers": zod.array(zod.object({
+  "id": zod.string().min(1).max(getEventResponseOneTicketTiersItemIdMax),
+  "name": zod.string().min(1).max(getEventResponseOneTicketTiersItemNameMax),
+  "description": zod.string().max(getEventResponseOneTicketTiersItemDescriptionMax),
+  "price": zod.number().min(getEventResponseOneTicketTiersItemPriceMin),
+  "quantity": zod.number().min(1)
+})).max(getEventResponseOneTicketTiersMax).optional(),
   "purchaseLimitPerAccount": zod.number().min(1).optional(),
   "tags": zod.array(zod.string()),
   "amenities": zod.array(zod.string())
@@ -312,7 +435,16 @@ export const GetEventResponse = zod.object({
   "available": zod.number(),
   "organizer": zod.string(),
   "organizerId": zod.string(),
-  "isVerifiedOrganizer": zod.boolean()
+  "isVerifiedOrganizer": zod.boolean(),
+  "ticketTiers": zod.array(zod.object({
+  "id": zod.string().min(1).max(getEventResponseTwoTicketTiersItemOneIdMax),
+  "name": zod.string().min(1).max(getEventResponseTwoTicketTiersItemOneNameMax),
+  "description": zod.string().max(getEventResponseTwoTicketTiersItemOneDescriptionMax),
+  "price": zod.number().min(getEventResponseTwoTicketTiersItemOnePriceMin),
+  "quantity": zod.number().min(1)
+}).and(zod.object({
+  "available": zod.number().min(getEventResponseTwoTicketTiersItemTwoAvailableMin)
+}))).optional()
 }))
 
 
@@ -342,10 +474,13 @@ export const PurchaseTicketsParams = zod.object({
 
 export const purchaseTicketsBodyQuantityMax = 10;
 
+export const purchaseTicketsBodyTierIdMax = 80;
+
 
 
 export const PurchaseTicketsBody = zod.object({
-  "quantity": zod.number().min(1).max(purchaseTicketsBodyQuantityMax)
+  "quantity": zod.number().min(1).max(purchaseTicketsBodyQuantityMax),
+  "tierId": zod.string().min(1).max(purchaseTicketsBodyTierIdMax).optional()
 })
 
 export const PurchaseTicketsResponse = zod.object({

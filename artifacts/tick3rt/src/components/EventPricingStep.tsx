@@ -3,17 +3,27 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { DollarSign, Calendar, Info } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { DollarSign, Calendar, Info, Plus, Trash2, ArrowUp, ArrowDown } from "lucide-react";
 import { TicketGenerationConfig } from "./TicketGenerationMethods";
 import CurrencySelector from "./pricing/CurrencySelector";
 import PaymentMethodsSelector from "./pricing/PaymentMethodsSelector";
 
-interface PricingData {
+export interface EditableTicketTier {
+  id: string;
+  name: string;
+  description: string;
+  price: string;
+  quantity: string;
+}
+
+export interface PricingData {
   currency: string;
   price: string;
   earlyBirdPrice: string;
   earlyBirdDeadline: string;
   acceptedPayments: string[];
+  ticketTiers: EditableTicketTier[];
 }
 
 interface EventPricingStepProps {
@@ -40,6 +50,21 @@ const EventPricingStep = ({ pricingData, onPricingChange, generationConfig }: Ev
 
   const getCurrencySymbol = (code: string) => {
     return currencies.find(c => c.code === code)?.symbol || '$';
+  };
+
+  const updateTier = (index: number, field: keyof EditableTicketTier, value: string) => {
+    const ticketTiers = pricingData.ticketTiers.map((tier, tierIndex) =>
+      tierIndex === index ? { ...tier, [field]: value } : tier
+    );
+    onPricingChange({ ...pricingData, ticketTiers });
+  };
+
+  const moveTier = (index: number, direction: -1 | 1) => {
+    const nextIndex = index + direction;
+    if (nextIndex < 0 || nextIndex >= pricingData.ticketTiers.length) return;
+    const ticketTiers = [...pricingData.ticketTiers];
+    [ticketTiers[index], ticketTiers[nextIndex]] = [ticketTiers[nextIndex], ticketTiers[index]];
+    onPricingChange({ ...pricingData, ticketTiers });
   };
 
   return (
@@ -74,6 +99,56 @@ const EventPricingStep = ({ pricingData, onPricingChange, generationConfig }: Ev
               />
             </div>
           </div>
+        </div>
+
+        <div className="space-y-3 border-t pt-6">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h3 className="font-semibold">Additional ticket types</h3>
+              <p className="text-sm text-muted-foreground">Add VIP, VVIP, or other limited ticket options.</p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => onPricingChange({
+                ...pricingData,
+                ticketTiers: [
+                  ...pricingData.ticketTiers,
+                  { id: crypto.randomUUID(), name: "", description: "", price: "", quantity: "" },
+                ],
+              })}
+            >
+              <Plus className="mr-1 h-4 w-4" /> Add type
+            </Button>
+          </div>
+          {pricingData.ticketTiers.map((tier, index) => (
+            <div key={tier.id} className="rounded-lg border p-4 space-y-3" data-testid="ticket-tier-editor">
+              <div className="grid gap-3 md:grid-cols-2">
+                <div className="space-y-1">
+                  <Label htmlFor={`tier-name-${tier.id}`}>Name *</Label>
+                  <Input id={`tier-name-${tier.id}`} value={tier.name} placeholder="VIP" onChange={(e) => updateTier(index, "name", e.target.value)} />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor={`tier-description-${tier.id}`}>Description</Label>
+                  <Input id={`tier-description-${tier.id}`} value={tier.description} placeholder="Priority entry and lounge access" onChange={(e) => updateTier(index, "description", e.target.value)} />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor={`tier-price-${tier.id}`}>Price *</Label>
+                  <Input id={`tier-price-${tier.id}`} type="number" min="0" step="0.01" value={tier.price} onChange={(e) => updateTier(index, "price", e.target.value)} />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor={`tier-quantity-${tier.id}`}>Quantity *</Label>
+                  <Input id={`tier-quantity-${tier.id}`} type="number" min="1" step="1" value={tier.quantity} onChange={(e) => updateTier(index, "quantity", e.target.value)} />
+                </div>
+              </div>
+              <div className="flex justify-end gap-1">
+                <Button type="button" variant="ghost" size="icon" aria-label="Move ticket type up" disabled={index === 0} onClick={() => moveTier(index, -1)}><ArrowUp className="h-4 w-4" /></Button>
+                <Button type="button" variant="ghost" size="icon" aria-label="Move ticket type down" disabled={index === pricingData.ticketTiers.length - 1} onClick={() => moveTier(index, 1)}><ArrowDown className="h-4 w-4" /></Button>
+                <Button type="button" variant="ghost" size="icon" aria-label="Remove ticket type" onClick={() => onPricingChange({ ...pricingData, ticketTiers: pricingData.ticketTiers.filter((_, tierIndex) => tierIndex !== index) })}><Trash2 className="h-4 w-4 text-destructive" /></Button>
+              </div>
+            </div>
+          ))}
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -140,6 +215,9 @@ const EventPricingStep = ({ pricingData, onPricingChange, generationConfig }: Ev
               {pricingData.earlyBirdPrice && (
                 <div>Early bird: {getCurrencySymbol(pricingData.currency || 'USD')}{pricingData.earlyBirdPrice}</div>
               )}
+              {pricingData.ticketTiers.map((tier) => (
+                <div key={tier.id}>{tier.name || "Unnamed type"}: {getCurrencySymbol(pricingData.currency || 'USD')}{tier.price || "0.00"} · {tier.quantity || "0"} tickets</div>
+              ))}
               <div className="pt-2 border-t">
                 <Badge variant="outline" className="text-xs">
                   {pricingData.acceptedPayments.length} payment method{pricingData.acceptedPayments.length !== 1 ? 's' : ''} accepted

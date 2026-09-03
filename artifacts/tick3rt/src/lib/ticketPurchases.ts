@@ -13,6 +13,7 @@ export function getPurchasedTicketStatus(
 export function recordTicketPurchase(
   eventId: string,
   quantity: number,
+  tierId?: string,
 ): Promise<EventPurchaseStatus> {
   if (!eventId || !Number.isInteger(quantity) || quantity < 1) {
     return Promise.reject(
@@ -20,5 +21,5 @@ export function recordTicketPurchase(
     );
   }
 
-  return purchaseTickets(eventId, { quantity });
+  return purchaseTickets(eventId, { quantity, tierId });
 }

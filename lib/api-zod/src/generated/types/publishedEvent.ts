@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { PublishedEventInput } from './publishedEventInput';
+import type { TicketTier } from './ticketTier';
 
 export type PublishedEvent = PublishedEventInput & {
   id: string;
@@ -14,4 +15,5 @@ export type PublishedEvent = PublishedEventInput & {
   organizer: string;
   organizerId: string;
   isVerifiedOrganizer: boolean;
+  ticketTiers?: TicketTier[];
 };

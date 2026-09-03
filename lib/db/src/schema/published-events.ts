@@ -1,6 +1,15 @@
-import { boolean, integer, numeric, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import { boolean, integer, jsonb, numeric, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
+
+export interface StoredTicketTier {
+  id: string;
+  name: string;
+  description: string;
+  price: number;
+  quantity: number;
+  available: number;
+}
 
 export const publishedEventsTable = pgTable("published_events", {
   id: text("id").primaryKey(),
@@ -22,6 +31,7 @@ export const publishedEventsTable = pgTable("published_events", {
   amenities: text("amenities").array().notNull().default([]),
   price: numeric("price", { precision: 10, scale: 2, mode: "number" }).notNull().default(0),
   currency: text("currency").notNull().default("USD"),
+  ticketTiers: jsonb("ticket_tiers").$type<StoredTicketTier[]>(),
   purchaseLimitPerAccount: integer("purchase_limit_per_account"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

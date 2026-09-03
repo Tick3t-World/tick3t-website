@@ -103,6 +103,25 @@ export interface AuthUser {
   isVerified: boolean;
 }
 
+export interface TicketTierInput {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  id: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  name: string;
+  /** @maxLength 240 */
+  description: string;
+  /** @minimum 0 */
+  price: number;
+  /** @minimum 1 */
+  quantity: number;
+}
+
 export interface PublishedEventInput {
   /** @minLength 1 */
   title: string;
@@ -122,11 +141,18 @@ export interface PublishedEventInput {
      * @maxLength 10
      */
   currency: string;
+  /** @maxItems 10 */
+  ticketTiers?: TicketTierInput[];
   /** @minimum 1 */
   purchaseLimitPerAccount?: number;
   tags: string[];
   amenities: string[];
 }
+
+export type TicketTier = TicketTierInput & {
+  /** @minimum 0 */
+  available: number;
+};
 
 export type PublishedEvent = PublishedEventInput & {
   id: string;
@@ -135,6 +161,7 @@ export type PublishedEvent = PublishedEventInput & {
   organizer: string;
   organizerId: string;
   isVerifiedOrganizer: boolean;
+  ticketTiers?: TicketTier[];
 };
 
 export interface PurchaseTicketsInput {
@@ -143,6 +170,11 @@ export interface PurchaseTicketsInput {
      * @maximum 10
      */
   quantity: number;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  tierId?: string;
 }
 
 export interface EventPurchaseStatus {

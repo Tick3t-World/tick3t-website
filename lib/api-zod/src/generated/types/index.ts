@@ -20,5 +20,7 @@ export * from './purchaseTicketsInput';
 export * from './signInInput';
 export * from './signUpInput';
 export * from './signUpInputRole';
+export * from './ticketTier';
+export * from './ticketTierInput';
 export * from './uploadUrlRequest';
 export * from './uploadUrlResponse';

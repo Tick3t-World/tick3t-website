@@ -7,7 +7,15 @@ import {
   type PublishedEventInput,
 } from "@workspace/api-client-react";
 
-export type PublishedEventRecord = PublishedEvent & {
+export type PublishedEventRecord = Omit<PublishedEvent, "ticketTiers"> & {
+  ticketTiers?: Array<{
+    id: string;
+    name: string;
+    description: string;
+    price: number;
+    quantity: number;
+    available: number;
+  }>;
   resaleAvailable?: number;
   resaleFromPrice?: number;
 };
@@ -21,6 +29,13 @@ export interface PublishableEventData {
   totalTickets: string;
   category: string;
   currency?: string;
+  ticketTiers?: Array<{
+    id: string;
+    name: string;
+    description: string;
+    price: string;
+    quantity: string;
+  }>;
   ticketDesign?: {
     backgroundImage?: string;
   };
@@ -58,6 +73,13 @@ export async function publishEvent(
   const purchaseLimit = eventData.ticketFeatures.hasCapacityLimit
     ? Math.max(1, Math.trunc(eventData.ticketFeatures.capacityLimit))
     : undefined;
+  const ticketTiers = (eventData.ticketTiers ?? []).map((tier) => ({
+    id: tier.id,
+    name: tier.name.trim(),
+    description: tier.description.trim(),
+    price: Number.parseFloat(tier.price),
+    quantity: Number.parseInt(tier.quantity, 10),
+  }));
 
   const input: PublishedEventInput = {
     title: eventData.title.trim() || "Untitled event",
@@ -75,6 +97,7 @@ export async function publishEvent(
     price: Number.isFinite(configuredPrice) && configuredPrice >= 0 ? configuredPrice : 0,
     currency: eventData.currency || "USD",
     purchaseLimitPerAccount: purchaseLimit,
+    ticketTiers: ticketTiers.length > 0 ? ticketTiers : undefined,
   };
 
   return createEvent(input);

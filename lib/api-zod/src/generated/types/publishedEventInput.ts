@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { TicketTierInput } from './ticketTierInput';
 
 export interface PublishedEventInput {
   /** @minLength 1 */
@@ -25,6 +26,8 @@ export interface PublishedEventInput {
      * @maxLength 10
      */
   currency: string;
+  /** @maxItems 10 */
+  ticketTiers?: TicketTierInput[];
   /** @minimum 1 */
   purchaseLimitPerAccount?: number;
   tags: string[];

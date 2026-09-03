@@ -493,6 +493,11 @@ components:
           type: string
           minLength: 1
           maxLength: 10
+        ticketTiers:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/TicketTierInput"
         purchaseLimitPerAccount:
           type: integer
           minimum: 1
@@ -535,6 +540,10 @@ components:
               type: string
             isVerifiedOrganizer:
               type: boolean
+            ticketTiers:
+              type: array
+              items:
+                $ref: "#/components/schemas/TicketTier"
           required:
             - id
             - attendees
@@ -549,8 +558,42 @@ components:
           type: integer
           minimum: 1
           maximum: 10
+        tierId:
+          type: string
+          minLength: 1
+          maxLength: 80
       required:
         - quantity
+    TicketTierInput:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 80
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        description:
+          type: string
+          maxLength: 240
+        price:
+          type: number
+          minimum: 0
+        quantity:
+          type: integer
+          minimum: 1
+      required: [id, name, description, price, quantity]
+    TicketTier:
+      allOf:
+        - $ref: "#/components/schemas/TicketTierInput"
+        - type: object
+          properties:
+            available:
+              type: integer
+              minimum: 0
+          required: [available]
     EventPurchaseStatus:
       type: object
       properties:

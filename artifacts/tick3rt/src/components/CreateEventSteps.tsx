@@ -7,7 +7,7 @@ import EventBasicInfo from "./EventBasicInfo";
 import TicketDesignStep from "./TicketDesignStep";
 import TicketGenerationMethods, { TicketGenerationConfig } from "./TicketGenerationMethods";
 import TicketFeatures, { TicketFeaturesConfig } from "./TicketFeatures";
-import EventPricingStep from "./EventPricingStep";
+import EventPricingStep, { type PricingData } from "./EventPricingStep";
 import EventReviewStep from "./EventReviewStep";
 import type { PublishableEventData } from "@/lib/publishedEvents";
 
@@ -71,12 +71,13 @@ const DEFAULT_TICKET_FEATURES: TicketFeaturesConfig = {
   earlyAccessHours: 2
 };
 
-const DEFAULT_PRICING_DATA = {
+const DEFAULT_PRICING_DATA: PricingData = {
   currency: 'USD',
   price: '',
   earlyBirdPrice: '',
   earlyBirdDeadline: '',
-  acceptedPayments: ['ETH', 'USDC', 'Credit Card']
+  acceptedPayments: ['ETH', 'USDC', 'Credit Card'],
+  ticketTiers: [],
 };
 
 function getDraftRaw(): string | null {
@@ -135,7 +136,11 @@ const CreateEventSteps = ({ onComplete }: CreateEventStepsProps) => {
     () => initialDraft?.ticketFeatures ?? DEFAULT_TICKET_FEATURES,
   );
 
-  const [pricingData, setPricingData] = useState(() => initialDraft?.pricingData ?? DEFAULT_PRICING_DATA);
+  const [pricingData, setPricingData] = useState<PricingData>(() => ({
+    ...DEFAULT_PRICING_DATA,
+    ...(initialDraft?.pricingData ?? {}),
+    ticketTiers: initialDraft?.pricingData?.ticketTiers ?? [],
+  }));
 
   const persistDraft = (
     overrides: Partial<{

@@ -27,8 +27,13 @@ const publicEvent = (
   event: typeof publishedEventsTable.$inferSelect,
 ) => ({
   ...event,
+  ticketTiers: event.ticketTiers ?? undefined,
   purchaseLimitPerAccount: event.purchaseLimitPerAccount ?? undefined,
 });
+
+const normalizeTierInput = (
+  tiers: Array<{ id: string; name: string; description: string; price: number; quantity: number }> | undefined,
+) => tiers?.map((tier) => ({ ...tier, available: tier.quantity }));
 
 const accountStatus = (
   eventId: string,
@@ -76,6 +81,26 @@ router.post("/events", async (req, res): Promise<void> => {
     });
     return;
   }
+  const normalizedNames = parsed.data.ticketTiers?.map((tier) => tier.name.trim().toLocaleLowerCase()) ?? [];
+  const tierIds = parsed.data.ticketTiers?.map((tier) => tier.id) ?? [];
+  if (
+    parsed.data.ticketTiers?.some((tier) =>
+      !Number.isInteger(tier.quantity) ||
+      !tier.name.trim() ||
+      !Number.isFinite(tier.price) ||
+      tier.id === "general"
+    ) ||
+    new Set(normalizedNames).size !== normalizedNames.length ||
+    new Set(tierIds).size !== tierIds.length
+  ) {
+    res.status(400).json({ error: "Ticket types need unique names, valid prices, and whole-number quantities" });
+    return;
+  }
+  const tierQuantity = parsed.data.ticketTiers?.reduce((sum, tier) => sum + tier.quantity, 0) ?? 0;
+  if (tierQuantity > parsed.data.total) {
+    res.status(400).json({ error: "Additional ticket type quantities cannot exceed the event total" });
+    return;
+  }
 
   const [organizer] = await db
     .select({ name: usersTable.name })
@@ -92,6 +117,19 @@ router.post("/events", async (req, res): Promise<void> => {
     .values({
       id: randomUUID(),
       ...parsed.data,
+      ticketTiers: parsed.data.ticketTiers?.length
+        ? [
+            {
+              id: "general",
+              name: "General Admission",
+              description: "Event access",
+              price: parsed.data.price,
+              quantity: parsed.data.total - tierQuantity,
+              available: parsed.data.total - tierQuantity,
+            },
+            ...normalizeTierInput(parsed.data.ticketTiers)!,
+          ].filter((tier) => tier.quantity > 0)
+        : null,
       attendees: 0,
       available: parsed.data.total,
       organizer: organizer.name,
@@ -217,6 +255,11 @@ router.post(
 
       const purchasedQuantity = purchase?.quantity ?? 0;
       const requestedQuantity = parsedBody.data.quantity;
+      const tiers = event.ticketTiers;
+      const selectedTierIndex = tiers?.findIndex((tier) => tier.id === parsedBody.data.tierId) ?? -1;
+      if (tiers && selectedTierIndex < 0) {
+        return { kind: "invalid-tier" as const };
+      }
       if (
         event.purchaseLimitPerAccount !== null &&
         purchasedQuantity + requestedQuantity > event.purchaseLimitPerAccount
@@ -239,12 +282,27 @@ router.post(
           total: event.total,
         };
       }
+      if (tiers && requestedQuantity > tiers[selectedTierIndex].available) {
+        return {
+          kind: "tier-inventory" as const,
+          purchasedQuantity,
+          accountLimit: event.purchaseLimitPerAccount,
+          available: event.available,
+          total: event.total,
+        };
+      }
+      const updatedTiers = tiers?.map((tier, index) =>
+        index === selectedTierIndex
+          ? { ...tier, available: tier.available - requestedQuantity }
+          : tier
+      );
 
       const [updatedEvent] = await tx
         .update(publishedEventsTable)
         .set({
           available: event.available - requestedQuantity,
           attendees: event.attendees + requestedQuantity,
+          ticketTiers: updatedTiers,
         })
         .where(eq(publishedEventsTable.id, event.id))
         .returning({
@@ -287,6 +345,10 @@ router.post(
       res.status(404).json({ error: "Event not found" });
       return;
     }
+    if (result.kind === "invalid-tier") {
+      res.status(400).json({ error: "Select a valid ticket type." });
+      return;
+    }
 
     if (result.kind === "limit") {
       res.status(409).json({
@@ -307,6 +369,19 @@ router.post(
     if (result.kind === "inventory") {
       res.status(409).json({
         error: "Not enough tickets remain for this event.",
+        ...accountStatus(
+          parsedParams.data.eventId,
+          result.purchasedQuantity,
+          result.accountLimit,
+          result.available,
+          result.total,
+        ),
+      });
+      return;
+    }
+    if (result.kind === "tier-inventory") {
+      res.status(409).json({
+        error: "Not enough tickets remain for this ticket type.",
         ...accountStatus(
           parsedParams.data.eventId,
           result.purchasedQuantity,

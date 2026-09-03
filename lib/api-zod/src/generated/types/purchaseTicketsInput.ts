@@ -12,4 +12,9 @@ export interface PurchaseTicketsInput {
      * @maximum 10
      */
   quantity: number;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  tierId?: string;
 }
