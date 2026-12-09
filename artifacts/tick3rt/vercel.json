@@ -5,7 +5,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://api.ticket.club/api/:path*"
+      "destination": "https://api.tick3t.club/api/:path*"
     },
     {
       "source": "/((?!api/).*)",
