@@ -31,12 +31,17 @@ const ResetPassword = () => {
       return;
     }
 
+    const token = new URLSearchParams(window.location.search).get("token");
+    if (!token) { toast({ title: "Missing reset token", description: "Request a new password reset link.", variant: "destructive" }); return; }
     setLoading(true);
-    // Mock password update — auth is localStorage-based on Replit
-    await new Promise((res) => setTimeout(res, 600));
-    setLoading(false);
-    toast({ title: "Password updated", description: "You're signed in with your new password." });
-    navigate("/dashboard", { replace: true });
+    try {
+      const response = await fetch("/api/auth/reset-password", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({token, password}) });
+      if (!response.ok) { const data = await response.json().catch(() => ({})); throw new Error(data.error || "Password reset failed"); }
+      toast({ title: "Password updated", description: "Sign in with your new password." });
+      navigate("/auth", { replace: true });
+    } catch (error) {
+      toast({ title: "Unable to reset password", description: error instanceof Error ? error.message : "Try again", variant: "destructive" });
+    } finally { setLoading(false); }
   };
 
   return (

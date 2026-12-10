@@ -1,11 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useState, ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  createAccount,
-  createSession,
-  deleteSession,
-  type AuthUser,
-} from "@workspace/api-client-react";
+import { setAuthTokenGetter } from "@workspace/api-client-react";
 
 export type AppRole = "user" | "organizer" | "admin";
 
@@ -43,11 +38,13 @@ interface AuthContextProps {
   login: (email: string, password: string) => Promise<boolean>;
   register: (email: string, password: string, name: string) => Promise<boolean>;
   logout: () => void;
-  upgradeToOrganizer: () => void;
+  upgradeToOrganizer: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextProps | undefined>(undefined);
 const STORAGE_KEY = "tick3t.mock-auth.user";
+const SESSION_EVENT = "tick3t.session.changed";
+function notifySessionChange() { try { localStorage.setItem(SESSION_EVENT, crypto.randomUUID()); } catch { /* storage unavailable */ } }
 
 const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : "Something went wrong";
@@ -58,73 +55,104 @@ export const useAuth = (): AuthContextProps => {
   return ctx;
 };
 
-const roleFromEmail = (email: string, explicit?: AppRole): AppRole => {
-  if (explicit) return explicit;
-  const e = email.toLowerCase();
-  if (e.startsWith("admin+") || e.startsWith("admin@")) return "admin";
-  if (e.startsWith("organizer+") || e.startsWith("organiser+")) return "organizer";
-  return "user";
-};
-
-const buildMockProfile = (email: string, displayName?: string, role?: AppRole): ProfileShape => {
-  const resolvedRole = roleFromEmail(email, role);
-  const name = displayName?.trim() || email.split("@")[0] || "Demo User";
-  return {
-    id: `mock-${btoa(email).replace(/=/g, "").slice(0, 16)}`,
-    name,
-    email,
-    profilePicture: "",
-    isOrganizer: resolvedRole === "organizer" || resolvedRole === "admin",
-    isAdmin: resolvedRole === "admin",
-    role: resolvedRole,
-    isVerified: true,
-  };
-};
-
-const loadStored = (): ProfileShape | null => {
+type ServerUser = { id: string; email: string; role?: { role?: string }; profile?: { displayName?: string; avatarUrl?: string }; emailVerifiedAt?: string | null };
+type Tokens = { accessToken: string };
+let sessionEpoch = 0;
+// Serialize cookie-mutating requests across tabs where Web Locks is available.
+function withSessionLock<T>(action: () => Promise<T>): Promise<T> {
+  return typeof navigator !== "undefined" && navigator.locks
+    ? navigator.locks.request("tick3t-browser-session", action)
+    : action();
+}
+let tokens: Tokens | null = null;
+let refreshInFlight: Promise<Tokens> | null = null;
+function refreshSession(): Promise<Tokens> {
+  if (refreshInFlight) return refreshInFlight;
+  const epoch = sessionEpoch;
+  refreshInFlight = withSessionLock(() => api<Tokens>("/auth/web/refresh", {}))
+    .then(next => {
+      if (sessionEpoch !== epoch) throw new Error("Session changed");
+      tokens = next;
+      return next;
+    })
+    .finally(() => { refreshInFlight = null; });
+  return refreshInFlight;
+}
+async function getAccessToken(): Promise<string | null> {
+  if (!tokens) return null;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as ProfileShape) : null;
+    const part = tokens.accessToken.split(".")[1];
+    const payload = JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/")));
+    if (typeof payload.exp !== "number" || payload.exp * 1000 <= Date.now() + 60000) {
+      return (await refreshSession()).accessToken;
+    }
+    return tokens.accessToken;
   } catch {
     return null;
   }
-};
-
+}
+setAuthTokenGetter(getAccessToken);
+function mapUser(u: ServerUser): ProfileShape {
+  const role = u.role?.role === "admin" ? "admin" : u.role?.role === "organizer" ? "organizer" : "user";
+  return { id: u.id, email: u.email, name: u.profile?.displayName || u.email, profilePicture: u.profile?.avatarUrl || "", role, isOrganizer: role !== "user", isAdmin: role === "admin", isVerified: !!u.emailVerifiedAt };
+}
+async function api<T>(path: string, body?: unknown): Promise<T> {
+  const accessToken = path.startsWith("/auth/") ? tokens?.accessToken : await getAccessToken();
+  const res = await fetch("/api" + path, { credentials: "same-origin", cache: "no-store", method: body === undefined ? "GET" : "POST", headers: { ...(body === undefined ? {} : {"Content-Type":"application/json"}), ...(accessToken ? {Authorization: "Bearer " + accessToken} : {}) }, ...(body === undefined ? {} : {body: JSON.stringify(body)}) });
+  if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error || "Request failed"); }
+  return res.json();
+}
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<ProfileShape | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const navigate = useNavigate();
 
   useEffect(() => {
-    setUser(loadStored());
-    setIsLoading(false);
+    localStorage.removeItem(STORAGE_KEY);
+    let active = true;
+    const epoch = sessionEpoch;
+    refreshSession().then(() => api<ServerUser>("/users/me")).then(profile => { if (active && epoch === sessionEpoch) setUser(mapUser(profile)); }).catch(() => { if (active && epoch === sessionEpoch) { tokens = null; setUser(null); } }).finally(() => { if (active) setIsLoading(false); });
+    const onSessionChange = (event: StorageEvent) => {
+      if (event.key !== SESSION_EVENT) return;
+      sessionEpoch++;
+      tokens = null;
+      setUser(null);
+      // Require an explicit reload to restore the new cookie-backed identity.
+    };
+    window.addEventListener("storage", onSessionChange);
+    return () => { active = false; window.removeEventListener("storage", onSessionChange); };
   }, []);
 
   const persist = (p: ProfileShape | null) => {
-    if (p) localStorage.setItem(STORAGE_KEY, JSON.stringify(p));
-    else localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(STORAGE_KEY);
     setUser(p);
   };
 
   const signIn: AuthContextProps["signIn"] = async (email, password, role) => {
     if (!email || !password) return { error: "Email and password are required" };
     try {
-      const profile = await createSession({ email, password });
-      persist(profile);
+      const result = await withSessionLock(() => api<Tokens & {user: ServerUser}>("/auth/web/login", {email, password}));
+      sessionEpoch++;
+      tokens = {accessToken: result.accessToken};
+      persist(mapUser(result.user));
+      notifySessionChange();
       return { error: null };
     } catch (error) {
       return { error: errorMessage(error) };
     }
   };
 
-  const signUp: AuthContextProps["signUp"] = async ({ email, password, displayName, role }) => {
+  const signUp: AuthContextProps["signUp"] = async ({ email, password, displayName, role, businessName }) => {
     if (!email || !password) return { error: "Email and password are required", needsConfirmation: false };
     if (role === "admin") {
       return { error: "Admin accounts cannot be created here", needsConfirmation: false };
     }
     try {
-      const profile = await createAccount({ email, password, displayName, role });
-      persist(profile);
+      const result = await withSessionLock(() => api<Tokens & {user: ServerUser}>("/auth/web/register", {email, password, displayName, role, businessName}));
+      sessionEpoch++;
+      tokens = {accessToken: result.accessToken};
+      persist(mapUser(result.user));
+      notifySessionChange();
       return { error: null, needsConfirmation: false };
     } catch (error) {
       return { error: errorMessage(error), needsConfirmation: false };
@@ -135,12 +163,16 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     return { error: `${provider} sign-in is not available yet` };
   };
 
-  const requestPasswordReset = async () => ({ error: null });
+  const requestPasswordReset = async (email: string) => { try { await api("/auth/forgot-password", {email}); return {error: null}; } catch (error) { return {error: errorMessage(error)}; } };
 
   const signOut = async () => {
     try {
-      await deleteSession();
-    } finally {
+      sessionEpoch++;
+      if (refreshInFlight) await refreshInFlight.catch(() => {});
+      await withSessionLock(() => api("/auth/web/logout", {}));
+      notifySessionChange();
+    } catch (error) { throw new Error("Could not revoke session. Please retry sign out."); } finally {
+      tokens = null;
       persist(null);
     }
     navigate("/auth");
@@ -155,10 +187,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     return !error;
   };
 
-  const upgradeToOrganizer = () => {
-    if (!user) return;
-    const upgraded: ProfileShape = { ...user, isOrganizer: true, role: "organizer" };
-    persist(upgraded);
+  const upgradeToOrganizer = async () => {
+    if (!user || !tokens) throw new Error("Sign in first");
+    await api("/organizers/apply", {businessName: user.name});
+    await refreshSession();
+    persist(mapUser(await api<ServerUser>("/users/me")));
   };
 
   const value = useMemo<AuthContextProps>(() => ({
