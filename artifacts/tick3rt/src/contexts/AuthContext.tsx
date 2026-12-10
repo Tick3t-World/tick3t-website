@@ -56,12 +56,18 @@ export const useAuth = (): AuthContextProps => {
 type ServerUser = { id: string; email: string; role?: { role?: string }; profile?: { displayName?: string; avatarUrl?: string }; emailVerifiedAt?: string | null };
 type Tokens = { accessToken: string };
 let sessionEpoch = 0;
+// Serialize cookie-mutating requests across tabs where Web Locks is available.
+function withSessionLock<T>(action: () => Promise<T>): Promise<T> {
+  return typeof navigator !== "undefined" && navigator.locks
+    ? navigator.locks.request("tick3t-browser-session", action)
+    : action();
+}
 let tokens: Tokens | null = null;
 let refreshInFlight: Promise<Tokens> | null = null;
 function refreshSession(): Promise<Tokens> {
   if (refreshInFlight) return refreshInFlight;
   const epoch = sessionEpoch;
-  refreshInFlight = api<Tokens>("/auth/web/refresh", {})
+  refreshInFlight = withSessionLock(() => api<Tokens>("/auth/web/refresh", {}))
     .then(next => {
       if (sessionEpoch !== epoch) throw new Error("Session changed");
       tokens = next;
@@ -115,7 +121,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const signIn: AuthContextProps["signIn"] = async (email, password, role) => {
     if (!email || !password) return { error: "Email and password are required" };
     try {
-      const result = await api<Tokens & {user: ServerUser}>("/auth/web/login", {email, password});
+      const result = await withSessionLock(() => api<Tokens & {user: ServerUser}>("/auth/web/login", {email, password}));
       sessionEpoch++;
       tokens = {accessToken: result.accessToken};
       persist(mapUser(result.user));
@@ -131,7 +137,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       return { error: "Admin accounts cannot be created here", needsConfirmation: false };
     }
     try {
-      const result = await api<Tokens & {user: ServerUser}>("/auth/web/register", {email, password, displayName, role, businessName});
+      const result = await withSessionLock(() => api<Tokens & {user: ServerUser}>("/auth/web/register", {email, password, displayName, role, businessName}));
       sessionEpoch++;
       tokens = {accessToken: result.accessToken};
       persist(mapUser(result.user));
@@ -151,7 +157,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     try {
       sessionEpoch++;
       if (refreshInFlight) await refreshInFlight.catch(() => {});
-      await api("/auth/web/logout", {});
+      await withSessionLock(() => api("/auth/web/logout", {}));
     } catch (error) { throw new Error("Could not revoke session. Please retry sign out."); } finally {
       tokens = null;
       persist(null);
