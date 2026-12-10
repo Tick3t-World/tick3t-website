@@ -56,13 +56,41 @@ export const useAuth = (): AuthContextProps => {
 type ServerUser = { id: string; email: string; role?: { role?: string }; profile?: { displayName?: string; avatarUrl?: string }; emailVerifiedAt?: string | null };
 type Tokens = { accessToken: string; refreshToken: string };
 let tokens: Tokens | null = null;
-setAuthTokenGetter(() => tokens?.accessToken ?? null);
+let refreshInFlight: Promise<Tokens> | null = null;
+function refreshSession(): Promise<Tokens> {
+  if (refreshInFlight) return refreshInFlight;
+  const current = tokens;
+  if (!current) return Promise.reject(new Error("Sign in first"));
+  refreshInFlight = api<Tokens>("/auth/refresh", {refreshToken: current.refreshToken})
+    .then(next => {
+      if (tokens !== current) throw new Error("Session changed");
+      tokens = next;
+      return next;
+    })
+    .finally(() => { refreshInFlight = null; });
+  return refreshInFlight;
+}
+async function getAccessToken(): Promise<string | null> {
+  if (!tokens) return null;
+  try {
+    const part = tokens.accessToken.split(".")[1];
+    const payload = JSON.parse(atob(part.replace(/-/g, "+").replace(/_/g, "/")));
+    if (typeof payload.exp !== "number" || payload.exp * 1000 <= Date.now() + 60000) {
+      return (await refreshSession()).accessToken;
+    }
+    return tokens.accessToken;
+  } catch {
+    return null;
+  }
+}
+setAuthTokenGetter(getAccessToken);
 function mapUser(u: ServerUser): ProfileShape {
   const role = u.role?.role === "admin" ? "admin" : u.role?.role === "organizer" ? "organizer" : "user";
   return { id: u.id, email: u.email, name: u.profile?.displayName || u.email, profilePicture: u.profile?.avatarUrl || "", role, isOrganizer: role !== "user", isAdmin: role === "admin", isVerified: !!u.emailVerifiedAt };
 }
 async function api<T>(path: string, body?: unknown): Promise<T> {
-  const res = await fetch("/api" + path, { method: body === undefined ? "GET" : "POST", headers: { ...(body === undefined ? {} : {"Content-Type":"application/json"}), ...(tokens ? {Authorization: "Bearer " + tokens.accessToken} : {}) }, ...(body === undefined ? {} : {body: JSON.stringify(body)}) });
+  const accessToken = path.startsWith("/auth/") ? tokens?.accessToken : await getAccessToken();
+  const res = await fetch("/api" + path, { method: body === undefined ? "GET" : "POST", headers: { ...(body === undefined ? {} : {"Content-Type":"application/json"}), ...(accessToken ? {Authorization: "Bearer " + accessToken} : {}) }, ...(body === undefined ? {} : {body: JSON.stringify(body)}) });
   if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error || "Request failed"); }
   return res.json();
 }
@@ -136,7 +164,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const upgradeToOrganizer = async () => {
     if (!user || !tokens) throw new Error("Sign in first");
     await api("/organizers/apply", {businessName: user.name});
-    tokens = await api<Tokens>("/auth/refresh", {refreshToken: tokens.refreshToken});
+    await refreshSession();
     persist(mapUser(await api<ServerUser>("/users/me")));
   };
 
