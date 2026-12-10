@@ -43,6 +43,8 @@ interface AuthContextProps {
 
 const AuthContext = createContext<AuthContextProps | undefined>(undefined);
 const STORAGE_KEY = "tick3t.mock-auth.user";
+const SESSION_EVENT = "tick3t.session.changed";
+function notifySessionChange() { try { localStorage.setItem(SESSION_EVENT, crypto.randomUUID()); } catch { /* storage unavailable */ } }
 
 const errorMessage = (error: unknown) =>
   error instanceof Error ? error.message : "Something went wrong";
@@ -110,7 +112,15 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     let active = true;
     const epoch = sessionEpoch;
     refreshSession().then(() => api<ServerUser>("/users/me")).then(profile => { if (active && epoch === sessionEpoch) setUser(mapUser(profile)); }).catch(() => { if (active && epoch === sessionEpoch) { tokens = null; setUser(null); } }).finally(() => { if (active) setIsLoading(false); });
-    return () => { active = false; };
+    const onSessionChange = (event: StorageEvent) => {
+      if (event.key !== SESSION_EVENT) return;
+      sessionEpoch++;
+      tokens = null;
+      setUser(null);
+      // Require an explicit reload to restore the new cookie-backed identity.
+    };
+    window.addEventListener("storage", onSessionChange);
+    return () => { active = false; window.removeEventListener("storage", onSessionChange); };
   }, []);
 
   const persist = (p: ProfileShape | null) => {
@@ -125,6 +135,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       sessionEpoch++;
       tokens = {accessToken: result.accessToken};
       persist(mapUser(result.user));
+      notifySessionChange();
       return { error: null };
     } catch (error) {
       return { error: errorMessage(error) };
@@ -141,6 +152,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       sessionEpoch++;
       tokens = {accessToken: result.accessToken};
       persist(mapUser(result.user));
+      notifySessionChange();
       return { error: null, needsConfirmation: false };
     } catch (error) {
       return { error: errorMessage(error), needsConfirmation: false };
@@ -158,6 +170,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       sessionEpoch++;
       if (refreshInFlight) await refreshInFlight.catch(() => {});
       await withSessionLock(() => api("/auth/web/logout", {}));
+      notifySessionChange();
     } catch (error) { throw new Error("Could not revoke session. Please retry sign out."); } finally {
       tokens = null;
       persist(null);
