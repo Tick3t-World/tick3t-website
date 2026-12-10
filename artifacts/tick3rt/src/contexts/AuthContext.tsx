@@ -54,16 +54,16 @@ export const useAuth = (): AuthContextProps => {
 };
 
 type ServerUser = { id: string; email: string; role?: { role?: string }; profile?: { displayName?: string; avatarUrl?: string }; emailVerifiedAt?: string | null };
-type Tokens = { accessToken: string; refreshToken: string };
+type Tokens = { accessToken: string };
+let sessionEpoch = 0;
 let tokens: Tokens | null = null;
 let refreshInFlight: Promise<Tokens> | null = null;
 function refreshSession(): Promise<Tokens> {
   if (refreshInFlight) return refreshInFlight;
-  const current = tokens;
-  if (!current) return Promise.reject(new Error("Sign in first"));
-  refreshInFlight = api<Tokens>("/auth/refresh", {refreshToken: current.refreshToken})
+  const epoch = sessionEpoch;
+  refreshInFlight = api<Tokens>("/auth/web/refresh", {})
     .then(next => {
-      if (tokens !== current) throw new Error("Session changed");
+      if (sessionEpoch !== epoch) throw new Error("Session changed");
       tokens = next;
       return next;
     })
@@ -90,7 +90,7 @@ function mapUser(u: ServerUser): ProfileShape {
 }
 async function api<T>(path: string, body?: unknown): Promise<T> {
   const accessToken = path.startsWith("/auth/") ? tokens?.accessToken : await getAccessToken();
-  const res = await fetch("/api" + path, { method: body === undefined ? "GET" : "POST", headers: { ...(body === undefined ? {} : {"Content-Type":"application/json"}), ...(accessToken ? {Authorization: "Bearer " + accessToken} : {}) }, ...(body === undefined ? {} : {body: JSON.stringify(body)}) });
+  const res = await fetch("/api" + path, { credentials: "same-origin", cache: "no-store", method: body === undefined ? "GET" : "POST", headers: { ...(body === undefined ? {} : {"Content-Type":"application/json"}), ...(accessToken ? {Authorization: "Bearer " + accessToken} : {}) }, ...(body === undefined ? {} : {body: JSON.stringify(body)}) });
   if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error || "Request failed"); }
   return res.json();
 }
@@ -101,7 +101,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   useEffect(() => {
     localStorage.removeItem(STORAGE_KEY);
-    setIsLoading(false);
+    let active = true;
+    const epoch = sessionEpoch;
+    refreshSession().then(() => api<ServerUser>("/users/me")).then(profile => { if (active && epoch === sessionEpoch) setUser(mapUser(profile)); }).catch(() => { if (active && epoch === sessionEpoch) { tokens = null; setUser(null); } }).finally(() => { if (active) setIsLoading(false); });
+    return () => { active = false; };
   }, []);
 
   const persist = (p: ProfileShape | null) => {
@@ -112,8 +115,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const signIn: AuthContextProps["signIn"] = async (email, password, role) => {
     if (!email || !password) return { error: "Email and password are required" };
     try {
-      const result = await api<Tokens & {user: ServerUser}>("/auth/login", {email, password});
-      tokens = result;
+      const result = await api<Tokens & {user: ServerUser}>("/auth/web/login", {email, password});
+      sessionEpoch++;
+      tokens = {accessToken: result.accessToken};
       persist(mapUser(result.user));
       return { error: null };
     } catch (error) {
@@ -127,8 +131,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       return { error: "Admin accounts cannot be created here", needsConfirmation: false };
     }
     try {
-      const result = await api<Tokens & {user: ServerUser}>("/auth/register", {email, password, displayName, role, businessName});
-      tokens = result;
+      const result = await api<Tokens & {user: ServerUser}>("/auth/web/register", {email, password, displayName, role, businessName});
+      sessionEpoch++;
+      tokens = {accessToken: result.accessToken};
       persist(mapUser(result.user));
       return { error: null, needsConfirmation: false };
     } catch (error) {
@@ -144,8 +149,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const signOut = async () => {
     try {
-      if (tokens) await api("/auth/logout", {refreshToken: tokens.refreshToken});
-    } catch { /* local logout still completes */ } finally {
+      sessionEpoch++;
+      if (refreshInFlight) await refreshInFlight.catch(() => {});
+      await api("/auth/web/logout", {});
+    } catch (error) { throw new Error("Could not revoke session. Please retry sign out."); } finally {
       tokens = null;
       persist(null);
     }
