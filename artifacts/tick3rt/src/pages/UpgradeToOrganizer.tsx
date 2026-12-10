@@ -16,11 +16,15 @@ const UpgradeToOrganizer = () => {
   const [isJoining, setIsJoining] = useState(false);
 
   const handleJoinFree = async () => {
+    if (!isAuthenticated) { navigate("/auth"); return; }
     setIsJoining(true);
-    await new Promise(r => setTimeout(r, 900));
-    upgradeToOrganizer();
-    toast({ title: "Welcome to Tick3t Organiser! 🎉", description: "Your organiser dashboard is ready." });
-    navigate("/organizer-dashboard");
+    try {
+      await upgradeToOrganizer();
+      toast({ title: "Organizer application submitted", description: "Your verification status is managed by Tick3t." });
+      navigate("/organizer-dashboard");
+    } catch (error) {
+      toast({ title: "Unable to upgrade", description: error instanceof Error ? error.message : "Please try again", variant: "destructive" });
+    } finally { setIsJoining(false); }
   };
 
   const starterFeatures = [
