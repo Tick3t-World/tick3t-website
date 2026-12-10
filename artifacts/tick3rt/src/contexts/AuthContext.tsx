@@ -1,11 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useState, ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  createAccount,
-  createSession,
-  deleteSession,
-  type AuthUser,
-} from "@workspace/api-client-react";
+import { setAuthTokenGetter } from "@workspace/api-client-react";
 
 export type AppRole = "user" | "organizer" | "admin";
 
@@ -43,7 +38,7 @@ interface AuthContextProps {
   login: (email: string, password: string) => Promise<boolean>;
   register: (email: string, password: string, name: string) => Promise<boolean>;
   logout: () => void;
-  upgradeToOrganizer: () => void;
+  upgradeToOrganizer: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextProps | undefined>(undefined);
@@ -58,73 +53,55 @@ export const useAuth = (): AuthContextProps => {
   return ctx;
 };
 
-const roleFromEmail = (email: string, explicit?: AppRole): AppRole => {
-  if (explicit) return explicit;
-  const e = email.toLowerCase();
-  if (e.startsWith("admin+") || e.startsWith("admin@")) return "admin";
-  if (e.startsWith("organizer+") || e.startsWith("organiser+")) return "organizer";
-  return "user";
-};
-
-const buildMockProfile = (email: string, displayName?: string, role?: AppRole): ProfileShape => {
-  const resolvedRole = roleFromEmail(email, role);
-  const name = displayName?.trim() || email.split("@")[0] || "Demo User";
-  return {
-    id: `mock-${btoa(email).replace(/=/g, "").slice(0, 16)}`,
-    name,
-    email,
-    profilePicture: "",
-    isOrganizer: resolvedRole === "organizer" || resolvedRole === "admin",
-    isAdmin: resolvedRole === "admin",
-    role: resolvedRole,
-    isVerified: true,
-  };
-};
-
-const loadStored = (): ProfileShape | null => {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as ProfileShape) : null;
-  } catch {
-    return null;
-  }
-};
-
+type ServerUser = { id: string; email: string; role?: { role?: string }; profile?: { displayName?: string; avatarUrl?: string }; emailVerifiedAt?: string | null };
+type Tokens = { accessToken: string; refreshToken: string };
+let tokens: Tokens | null = null;
+setAuthTokenGetter(() => tokens?.accessToken ?? null);
+function mapUser(u: ServerUser): ProfileShape {
+  const role = u.role?.role === "admin" ? "admin" : u.role?.role === "organizer" ? "organizer" : "user";
+  return { id: u.id, email: u.email, name: u.profile?.displayName || u.email, profilePicture: u.profile?.avatarUrl || "", role, isOrganizer: role !== "user", isAdmin: role === "admin", isVerified: !!u.emailVerifiedAt };
+}
+async function api<T>(path: string, body?: unknown): Promise<T> {
+  const res = await fetch("/api" + path, { method: body === undefined ? "GET" : "POST", headers: { ...(body === undefined ? {} : {"Content-Type":"application/json"}), ...(tokens ? {Authorization: "Bearer " + tokens.accessToken} : {}) }, ...(body === undefined ? {} : {body: JSON.stringify(body)}) });
+  if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error || "Request failed"); }
+  return res.json();
+}
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<ProfileShape | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const navigate = useNavigate();
 
   useEffect(() => {
-    setUser(loadStored());
+    localStorage.removeItem(STORAGE_KEY);
     setIsLoading(false);
   }, []);
 
   const persist = (p: ProfileShape | null) => {
-    if (p) localStorage.setItem(STORAGE_KEY, JSON.stringify(p));
-    else localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(STORAGE_KEY);
     setUser(p);
   };
 
   const signIn: AuthContextProps["signIn"] = async (email, password, role) => {
     if (!email || !password) return { error: "Email and password are required" };
     try {
-      const profile = await createSession({ email, password });
-      persist(profile);
+      const result = await api<Tokens & {user: ServerUser}>("/auth/login", {email, password});
+      tokens = result;
+      persist(mapUser(result.user));
       return { error: null };
     } catch (error) {
       return { error: errorMessage(error) };
     }
   };
 
-  const signUp: AuthContextProps["signUp"] = async ({ email, password, displayName, role }) => {
+  const signUp: AuthContextProps["signUp"] = async ({ email, password, displayName, role, businessName }) => {
     if (!email || !password) return { error: "Email and password are required", needsConfirmation: false };
     if (role === "admin") {
       return { error: "Admin accounts cannot be created here", needsConfirmation: false };
     }
     try {
-      const profile = await createAccount({ email, password, displayName, role });
-      persist(profile);
+      const result = await api<Tokens & {user: ServerUser}>("/auth/register", {email, password, displayName, role, businessName});
+      tokens = result;
+      persist(mapUser(result.user));
       return { error: null, needsConfirmation: false };
     } catch (error) {
       return { error: errorMessage(error), needsConfirmation: false };
@@ -135,12 +112,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     return { error: `${provider} sign-in is not available yet` };
   };
 
-  const requestPasswordReset = async () => ({ error: null });
+  const requestPasswordReset = async (email: string) => { try { await api("/auth/forgot-password", {email}); return {error: null}; } catch (error) { return {error: errorMessage(error)}; } };
 
   const signOut = async () => {
     try {
-      await deleteSession();
-    } finally {
+      if (tokens) await api("/auth/logout", {refreshToken: tokens.refreshToken});
+    } catch { /* local logout still completes */ } finally {
+      tokens = null;
       persist(null);
     }
     navigate("/auth");
@@ -155,10 +133,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     return !error;
   };
 
-  const upgradeToOrganizer = () => {
-    if (!user) return;
-    const upgraded: ProfileShape = { ...user, isOrganizer: true, role: "organizer" };
-    persist(upgraded);
+  const upgradeToOrganizer = async () => {
+    if (!user || !tokens) throw new Error("Sign in first");
+    await api("/organizers/apply", {businessName: user.name});
+    tokens = await api<Tokens>("/auth/refresh", {refreshToken: tokens.refreshToken});
+    persist(mapUser(await api<ServerUser>("/users/me")));
   };
 
   const value = useMemo<AuthContextProps>(() => ({
