@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [feature/gift-cards-vouchers-ui]
+    branches: [feature/gift-cards-vouchers-ui, feature/merchant-gifting]
 permissions:
   contents: read
 jobs:
