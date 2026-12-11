@@ -1,3 +1,4 @@
+import { DiscoveryPass as Lightbulb } from "../components/Tick3tIcons";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
@@ -5,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/contexts/AuthContext";
-import { ExternalLink, ListOrdered, TrendingUp, Lightbulb } from "lucide-react";
+import { ExternalLink, ListOrdered, TrendingUp } from "lucide-react";
 import OrganizerProfileCard from "@/components/organizer/OrganizerProfileCard";
 import { useSearchParams } from "react-router-dom";
 import { useTheme } from "next-themes";
