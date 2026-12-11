@@ -1,3 +1,4 @@
+import { StageSpotlight as Sparkles } from "./Tick3tIcons";
 import { useState } from "react";
 import {
   Dialog,
@@ -7,10 +8,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import {
-  Twitter, Facebook, Linkedin, MessageCircle, Instagram,
-  Music2, Camera, Copy, Check, X, Share2, Sparkles, Ticket,
-} from "lucide-react";
+import { Twitter, Facebook, Linkedin, MessageCircle, Instagram, Music2, Camera, Copy, Check, X, Share2, Ticket } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 
