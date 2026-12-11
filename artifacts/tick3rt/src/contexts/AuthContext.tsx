@@ -59,8 +59,8 @@ type ServerUser = { id: string; email: string; role?: { role?: string }; profile
 type Tokens = { accessToken: string };
 let sessionEpoch = 0;
 // Serialize cookie-mutating requests across tabs where Web Locks is available.
-function withSessionLock<T>(action: () => Promise<T>): Promise<T> {
-  return typeof navigator !== "undefined" && navigator.locks
+async function withSessionLock<T>(action: () => Promise<T>): Promise<T> {
+  return await typeof navigator !== "undefined" && navigator.locks
     ? navigator.locks.request("tick3t-browser-session", action)
     : action();
 }
@@ -96,7 +96,7 @@ function mapUser(u: ServerUser): ProfileShape {
   const role = u.role?.role === "admin" ? "admin" : u.role?.role === "organizer" ? "organizer" : "user";
   return { id: u.id, email: u.email, name: u.profile?.displayName || u.email, profilePicture: u.profile?.avatarUrl || "", role, isOrganizer: role !== "user", isAdmin: role === "admin", isVerified: !!u.emailVerifiedAt };
 }
-async function api<T>(path: string, body?: unknown): Promise<T> {
+export async function api<T>(path: string, body?: unknown): Promise<T> {
   const accessToken = path.startsWith("/auth/") ? tokens?.accessToken : await getAccessToken();
   const res = await fetch("/api" + path, { credentials: "same-origin", cache: "no-store", method: body === undefined ? "GET" : "POST", headers: { ...(body === undefined ? {} : {"Content-Type":"application/json"}), ...(accessToken ? {Authorization: "Bearer " + accessToken} : {}) }, ...(body === undefined ? {} : {body: JSON.stringify(body)}) });
   if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error || "Request failed"); }

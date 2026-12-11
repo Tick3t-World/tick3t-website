@@ -19,6 +19,7 @@ import EventManagement from "@/components/organizer/EventManagement";
 import AttendeeManagement from "@/components/organizer/AttendeeManagement";
 import RevenuePayouts from "@/components/organizer/RevenuePayouts";
 import OrganizerSettings from "@/components/organizer/OrganizerSettings";
+import VoucherManagement from "@/components/organizer/VoucherManagement";
 import vouchLight from "@/assets/vouch_light.png";
 import vouchDark from "@/assets/vouch_dark.png";
 import { VOUCH_PLAY_STORE_URL } from "@/lib/vouch";
@@ -69,6 +70,7 @@ const OrganizerDashboard = () => {
               <TabsTrigger value="attendees">Attendees</TabsTrigger>
               <TabsTrigger value="revenue">Revenue</TabsTrigger>
               <TabsTrigger value="analytics">Analytics</TabsTrigger>
+              <TabsTrigger value="vouchers">Vouchers</TabsTrigger>
               <TabsTrigger value="settings">Settings</TabsTrigger>
             </TabsList>
           </div>
@@ -180,6 +182,7 @@ const OrganizerDashboard = () => {
             <AudienceSnapshot />
           </TabsContent>
 
+          <TabsContent value="vouchers"><VoucherManagement /></TabsContent>
           <TabsContent value="settings">
             <OrganizerSettings />
           </TabsContent>
