@@ -1,13 +1,11 @@
+import { DiscoveryPass as Sparkles, GiftPass as Gift } from "../Tick3tIcons";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue
 } from "@/components/ui/select";
-import {
-  Search, SlidersHorizontal, LayoutGrid, Rows3, X, Sparkles, Music, BadgeCheck,
-  GraduationCap, Gift, Award, AtSign, ArrowUpDown, ChevronDown
-} from "lucide-react";
+import { Search, SlidersHorizontal, LayoutGrid, Rows3, X, Music, BadgeCheck, GraduationCap, Award, AtSign, ArrowUpDown, ChevronDown } from "lucide-react";
 
 export type VaultCategoryValue = "concert" | "membership" | "course" | "giftcard" | "badge" | "username";
 export type VaultCategoryFilter = "all" | VaultCategoryValue;
