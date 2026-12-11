@@ -10,8 +10,13 @@ test("gift personalization and review remain usable without payment", async ({pa
  await page.getByRole("button",{name:"Review gift"}).click();
  await expect(page.getByRole("heading",{name:"Review your gift"})).toBeVisible();
  await expect(page.getByRole("button",{name:"Pay securely"})).toBeDisabled();
+ await page.evaluate(()=>window.scrollTo(0,0));
+ await page.screenshot({path:info.outputPath("gift-review-viewport.png")});
  await page.screenshot({path:info.outputPath("gift-review.png"),fullPage:true});
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
  await page.getByRole("button",{name:"My gift cards",exact:true}).click();
  await expect(page.getByRole("heading",{name:"Your gift card wallet"})).toBeVisible();
+ await page.evaluate(()=>window.scrollTo(0,0));
+ await page.screenshot({path:info.outputPath("gift-wallet-viewport.png")});
  await page.screenshot({path:info.outputPath("gift-wallet.png"),fullPage:true});
 });
