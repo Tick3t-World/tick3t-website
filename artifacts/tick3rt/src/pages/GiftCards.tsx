@@ -20,6 +20,8 @@ export default function GiftCards() {
   const [recipient, setRecipient] = useState("");
   const [message, setMessage] = useState("");
   const [code, setCode] = useState("");
+  const [review, setReview] = useState(false);
+  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient.trim());
   const valid = /^\d+(\.\d{1,2})?$/.test(amount) && Number(amount) > 0 && Number.isFinite(Number(amount));
   return <div className="min-h-screen bg-background">
     <Header />
@@ -46,7 +48,8 @@ export default function GiftCards() {
           <div className="space-y-2"><Label htmlFor="gift-amount">Amount (USD)</Label><div className="flex flex-wrap gap-2">{[10,25,50,100].map(n=><Button key={n} variant={amount===String(n)?"default":"outline"} onClick={()=>setAmount(String(n))}>${n}</Button>)}</div><Input id="gift-amount" inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)} aria-invalid={!valid}/></div>
           <div className="space-y-2"><Label htmlFor="gift-recipient">Recipient email</Label><Input id="gift-recipient" type="email" maxLength={254} value={recipient} onChange={e=>setRecipient(e.target.value)}/></div>
           <div className="space-y-2"><Label htmlFor="gift-message">Personal message (optional)</Label><textarea id="gift-message" className="w-full rounded-md border bg-background p-3" maxLength={240} value={message} onChange={e=>setMessage(e.target.value)}/><p className="text-xs text-muted-foreground">{message.length}/240</p></div>
-          <Button disabled className="w-full">Continue to checkout</Button><p className="text-sm text-muted-foreground" role="status">Purchases are unavailable until secure gift card payments are connected. No payment will be taken.</p>
+          <Button disabled={!valid || !emailValid || scope!=="universal"} className="w-full" onClick={()=>setReview(true)}>Review gift</Button>
+          {review && valid && emailValid && scope==="universal" && <section className="rounded-xl border p-4 space-y-3" aria-label="Gift review"><h3 className="font-semibold">Review your gift</h3><dl className="text-sm space-y-2"><div className="flex justify-between gap-3"><dt>Gift value</dt><dd>USD {Number(amount).toFixed(2)}</dd></div><div className="flex justify-between gap-3"><dt>Design</dt><dd>{designs[design].name}</dd></div><div className="flex justify-between gap-3"><dt>Recipient</dt><dd className="break-all">{recipient.trim()}</dd></div></dl>{message && <p className="text-sm break-words">{message}</p>}<p className="text-sm text-muted-foreground">Final charges and payment methods require server confirmation.</p><Button disabled className="w-full">Pay securely</Button><Button variant="ghost" onClick={()=>setReview(false)}>Close review</Button></section>}<p className="text-sm text-muted-foreground" role="status">Purchases are unavailable until secure gift card payments are connected. No payment will be taken.</p>
         </CardContent></Card>
       </div>}
       {tab==="wallet" && <Card><CardContent className="p-8 space-y-3"><Wallet className="h-8 w-8"/><h2 className="text-xl font-semibold">Your gift card wallet</h2><p className="text-muted-foreground">Balances and transaction history are currently unavailable. No balance has been estimated.</p><Button variant="outline" onClick={()=>setTab("redeem")}>Redeem a code</Button></CardContent></Card>}
