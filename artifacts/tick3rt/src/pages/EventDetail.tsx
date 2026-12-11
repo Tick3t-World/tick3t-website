@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import Header from "@/components/Header";
+import GiftCheckoutPreview from "@/components/GiftCheckoutPreview";
 import Footer from "@/components/Footer";
 import SocialShareButton from "@/components/SocialShareButton";
 import AttendeeShareModal from "@/components/AttendeeShareModal";
@@ -470,6 +471,7 @@ const EventDetail = () => {
                     ))}
                   </div>
 
+                  {event.ticketTiers?.length ? <GiftCheckoutPreview eventId={event.id} ticketTierId={selectedTierData.id} quantity={quantity} /> : null}
                   {/* Quantity */}
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-medium">Quantity</span>
