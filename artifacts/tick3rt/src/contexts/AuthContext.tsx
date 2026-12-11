@@ -102,6 +102,21 @@ export async function api<T>(path: string, body?: unknown): Promise<T> {
   if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error || "Request failed"); }
   return res.json();
 }
+export async function merchantArtworkUpload<T>(path: string, file: File): Promise<T> {
+  const accessToken = await getAccessToken();
+  if (!accessToken) throw new Error("Authentication required");
+  const body = new FormData(); body.append("file", file);
+  const res = await fetch("/api" + path, {method:"POST",credentials:"same-origin",cache:"no-store",headers:{Authorization:"Bearer "+accessToken},body});
+  if (!res.ok) throw new Error("Artwork upload failed");
+  return res.json();
+}
+export async function merchantDraftPatch<T>(path:string,body:unknown):Promise<T>{
+  const accessToken=await getAccessToken();
+  if(!accessToken)throw new Error("Authentication required");
+  const res=await fetch("/api"+path,{method:"PATCH",credentials:"same-origin",cache:"no-store",headers:{Authorization:"Bearer "+accessToken,"Content-Type":"application/json"},body:JSON.stringify(body)});
+  if(!res.ok)throw new Error("Draft update failed");
+  return res.json();
+}
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<ProfileShape | null>(null);
   const [isLoading, setIsLoading] = useState(true);
