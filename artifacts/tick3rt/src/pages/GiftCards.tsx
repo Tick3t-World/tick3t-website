@@ -106,7 +106,7 @@ export default function GiftCards() {
         <section className="space-y-4">
           <div className={`rounded-3xl bg-gradient-to-br ${designs[design].style} text-white p-7 aspect-[1.65] flex flex-col justify-between shadow-lg`}>
             <div className="flex justify-between items-center"><span className="text-2xl font-bold tracking-tight">Tick3t</span><Gift size={30}/></div>
-            <div><p className="text-sm text-white/80">{scope==="event"?"Event gift":scope==="organizer"?"Organizer gift card":"Digital gift card"} · Preview</p>{scope!=="universal"&&selectedTarget&&<p className="text-sm break-words">{selectedTarget.name}</p><p className="text-4xl font-bold">{valid?Number(amount).toLocaleString("en-US",{style:"currency",currency:"USD"}):"—"}</p><p className="mt-2 break-words">{recipient || "For someone special"}</p></div>
+            <div><p className="text-sm text-white/80">{scope==="event"?"Event gift":scope==="organizer"?"Organizer gift card":"Digital gift card"} · Preview</p>{scope!=="universal"&&selectedTarget&&<p className="text-sm break-words">{selectedTarget.name}</p>}<p className="text-4xl font-bold">{valid?Number(amount).toLocaleString("en-US",{style:"currency",currency:"USD"}):"—"}</p><p className="mt-2 break-words">{recipient || "For someone special"}</p></div>
           </div>
           <div className="flex flex-wrap gap-2">{designs.map((d,i)=><Button key={d.name} variant={i===design?"default":"outline"} aria-pressed={i===design} onClick={()=>setDesign(i)}>{d.name}</Button>)}</div>
         </section>
