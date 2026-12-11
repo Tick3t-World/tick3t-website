@@ -1,3 +1,4 @@
+import RetailCheckoutStatus from './RetailCheckoutStatus';
 import {useState} from "react";
 import {useQuery} from "@tanstack/react-query";
 import {api,useAuth} from "@/contexts/AuthContext";
@@ -5,12 +6,13 @@ import {Button} from "@/components/ui/button";
 import {Input} from "@/components/ui/input";
 type Product={id:string;kind:string;title:string;description:string;terms:string;brandColor:string;accentColor:string;currency:string;salePriceMinor:number;logoArtwork:{url:string}|null;backgroundArtwork:{url:string}|null;merchant:{displayName:string;country:string};purchaseAvailable:boolean};
 function PaidCheckout({product:p,userId}:{product:Product;userId:string}){
+ const [paymentId,setPaymentId]=useState('');
  const [email,E]=useState(''),[message,M]=useState(''),[busy,B]=useState(false),[notice,N]=useState(''),[attempt,A]=useState<{fingerprint:string;key:string}|null>(null);
  const availability=useQuery({queryKey:['retail-checkout-availability',userId],queryFn:()=>api<{preparationAvailable:boolean}>('/gifts/retail-checkout/availability'),retry:false,gcTime:0});
  async function prepare(){if(busy||!availability.data?.preparationAvailable||!window.confirm('Prepare this test order? No money will be collected.'))return;
  const purchase={productId:p.id,recipientEmail:email.trim(),...(p.kind==='stored_value'&&message?{message}:{})};const fingerprint=JSON.stringify(purchase);const key=attempt?.fingerprint===fingerprint?attempt.key:crypto.randomUUID();A({fingerprint,key});B(true);N('');
- try{const result=await api<{paymentId:string;amountMinor:number;currency:string}>('/gifts/retail-checkout/prepare',{kind:p.kind==='stored_value'?'branded':'paid_voucher',key,purchase});N('Test order '+result.paymentId+' prepared for '+result.currency+' '+(result.amountMinor/100).toFixed(2)+'. No payment collected.');}catch{N('Preparation not confirmed. Retry unchanged details to reuse the checkout key.');}finally{B(false);}}
- return <div className="space-y-2"><label>Recipient email<Input type="email" value={email} disabled={busy} onChange={e=>E(e.target.value)}/></label>{p.kind==='stored_value'&&<label>Message<Input maxLength={240} value={message} disabled={busy} onChange={e=>M(e.target.value)}/></label>}<Button disabled={busy||!availability.data?.preparationAvailable||!/^\S+@\S+\.\S+$/.test(email.trim())} onClick={()=>void prepare()}>Prepare test purchase</Button><p>Live checkout unavailable.</p>{notice&&<p role="status">{notice}</p>}</div>;
+ try{const result=await api<{paymentId:string;amountMinor:number;currency:string}>('/gifts/retail-checkout/prepare',{kind:p.kind==='stored_value'?'branded':'paid_voucher',key,purchase});setPaymentId(result.paymentId);N('Test order '+result.paymentId+' prepared for '+result.currency+' '+(result.amountMinor/100).toFixed(2)+'. No payment collected.');}catch{N('Preparation not confirmed. Retry unchanged details to reuse the checkout key.');}finally{B(false);}}
+ return <div className="space-y-2"><label>Recipient email<Input type="email" value={email} disabled={busy} onChange={e=>E(e.target.value)}/></label>{p.kind==='stored_value'&&<label>Message<Input maxLength={240} value={message} disabled={busy} onChange={e=>M(e.target.value)}/></label>}<Button disabled={busy||!availability.data?.preparationAvailable||!/^\S+@\S+\.\S+$/.test(email.trim())} onClick={()=>void prepare()}>Prepare test purchase</Button>{paymentId&&<RetailCheckoutStatus key={paymentId} paymentId={paymentId} userId={userId}/>}<p>Live checkout unavailable.</p>{notice&&<p role="status">{notice}</p>}</div>;
 }
 export default function RetailGiftCatalogue(){
  const {user}=useAuth();
