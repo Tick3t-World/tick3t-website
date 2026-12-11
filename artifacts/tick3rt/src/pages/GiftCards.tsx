@@ -1,0 +1,55 @@
+import { useState } from "react";
+import { Gift, Wallet, Ticket, ShieldCheck } from "lucide-react";
+import Header from "@/components/Header";
+import Footer from "@/components/Footer";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+const designs = [
+  { name: "Signature", style: "from-slate-950 to-indigo-800" },
+  { name: "Celebrate", style: "from-fuchsia-900 to-rose-600" },
+  { name: "Night out", style: "from-emerald-950 to-teal-600" },
+];
+export default function GiftCards() {
+  const [tab, setTab] = useState("gift");
+  const [design, setDesign] = useState(0);
+  const [amount, setAmount] = useState("25");
+  const [recipient, setRecipient] = useState("");
+  const [message, setMessage] = useState("");
+  const [code, setCode] = useState("");
+  const valid = /^\d+(\.\d{1,2})?$/.test(amount) && Number(amount) > 0 && Number.isFinite(Number(amount));
+  return <div className="min-h-screen bg-background">
+    <Header />
+    <main className="container mx-auto px-4 sm:px-6 py-10 space-y-8">
+      <section className="max-w-2xl">
+        <p className="text-xs uppercase tracking-widest text-muted-foreground flex gap-2 items-center"><Gift size={16}/> Tick3t gifting</p>
+        <h1 className="text-4xl font-bold tracking-tight mt-3">Give an experience.</h1>
+        <p className="text-muted-foreground mt-3">Personalise a digital gift card, manage your gifts or redeem a voucher.</p>
+      </section>
+      <nav aria-label="Gifting sections" className="flex flex-wrap gap-2">
+        {[{id:"gift",label:"Send a gift",Icon:Gift},{id:"wallet",label:"My gift cards",Icon:Wallet},{id:"redeem",label:"Redeem",Icon:Ticket}].map(({id,label,Icon})=><Button key={id} variant={tab===id?"default":"outline"} aria-pressed={tab===id} onClick={()=>setTab(id)}><Icon className="mr-2 h-4 w-4"/>{label}</Button>)}
+      </nav>
+      {tab==="gift" && <div className="grid lg:grid-cols-2 gap-6">
+        <section className="space-y-4">
+          <div className={`rounded-3xl bg-gradient-to-br ${designs[design].style} text-white p-7 aspect-[1.65] flex flex-col justify-between shadow-lg`}>
+            <div className="flex justify-between items-center"><span className="text-2xl font-bold tracking-tight">Tick3t</span><Gift size={30}/></div>
+            <div><p className="text-sm text-white/80">Digital gift card · Preview</p><p className="text-4xl font-bold">{valid?Number(amount).toLocaleString("en-US",{style:"currency",currency:"USD"}):"—"}</p><p className="mt-2 break-words">{recipient || "For someone special"}</p></div>
+          </div>
+          <div className="flex flex-wrap gap-2">{designs.map((d,i)=><Button key={d.name} variant={i===design?"default":"outline"} aria-pressed={i===design} onClick={()=>setDesign(i)}>{d.name}</Button>)}</div>
+        </section>
+        <Card><CardContent className="p-6 space-y-5">
+          <h2 className="text-xl font-semibold">Make it personal</h2>
+          <div className="space-y-2"><Label htmlFor="gift-amount">Amount (USD)</Label><div className="flex flex-wrap gap-2">{[10,25,50,100].map(n=><Button key={n} variant={amount===String(n)?"default":"outline"} onClick={()=>setAmount(String(n))}>${n}</Button>)}</div><Input id="gift-amount" inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)} aria-invalid={!valid}/></div>
+          <div className="space-y-2"><Label htmlFor="gift-recipient">Recipient email</Label><Input id="gift-recipient" type="email" maxLength={254} value={recipient} onChange={e=>setRecipient(e.target.value)}/></div>
+          <div className="space-y-2"><Label htmlFor="gift-message">Personal message (optional)</Label><textarea id="gift-message" className="w-full rounded-md border bg-background p-3" maxLength={240} value={message} onChange={e=>setMessage(e.target.value)}/><p className="text-xs text-muted-foreground">{message.length}/240</p></div>
+          <Button disabled className="w-full">Continue to checkout</Button><p className="text-sm text-muted-foreground" role="status">Purchases are unavailable until secure gift card payments are connected. No payment will be taken.</p>
+        </CardContent></Card>
+      </div>}
+      {tab==="wallet" && <Card><CardContent className="p-8 space-y-3"><Wallet className="h-8 w-8"/><h2 className="text-xl font-semibold">Your gift card wallet</h2><p className="text-muted-foreground">Balances and transaction history are currently unavailable. No balance has been estimated.</p><Button variant="outline" onClick={()=>setTab("redeem")}>Redeem a code</Button></CardContent></Card>}
+      {tab==="redeem" && <Card className="max-w-xl"><CardContent className="p-6 space-y-4"><h2 className="text-xl font-semibold">Redeem a gift card or voucher</h2><Label htmlFor="voucher-code">Your code</Label><Input id="voucher-code" autoComplete="off" maxLength={128} value={code} onChange={e=>setCode(e.target.value)} placeholder="Enter your code"/><Button disabled className="w-full">Redeem code</Button><p className="text-sm text-muted-foreground">Redemption is unavailable until secure code verification is connected.</p></CardContent></Card>}
+      <p className="flex items-center gap-2 text-sm text-muted-foreground"><ShieldCheck size={18}/> Gift balances and redemption must be verified by Tick3t.</p>
+    </main><Footer/>
+  </div>;
+}
