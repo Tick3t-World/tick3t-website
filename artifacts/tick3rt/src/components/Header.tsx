@@ -9,7 +9,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
   DropdownMenuLabel, DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import { Menu, User, Calendar, ShoppingBag, LayoutDashboard, Plus, LogOut, Ticket, AtSign, ChevronDown, Home, Bell, Archive, Settings, X } from "lucide-react";
+import { Menu, User, Calendar, ShoppingBag, LayoutDashboard, Plus, LogOut, Ticket, AtSign, ChevronDown, Home, Bell, Archive, Settings, X, Store } from "lucide-react";
 import {
   Popover, PopoverContent, PopoverTrigger,
 } from "@/components/ui/popover";
@@ -134,6 +134,7 @@ const Header = () => {
             </DropdownMenu>
           )}
 
+          <Link to={user ? "/merchants" : "/auth?merchant=1&mode=signup"} className="flex items-center gap-1 text-sm font-medium hover:text-primary"><Store className="h-4 w-4"/><span>Merchants</span></Link>
           {/* Profile — visible when signed in */}
           {user && (
             <Link
@@ -257,6 +258,7 @@ const Header = () => {
                     </DropdownMenuItem>
                   )}
 
+                  <DropdownMenuItem asChild><Link to="/merchants" className="flex items-center gap-2 cursor-pointer"><Store className="h-4 w-4"/><span>Merchant workspace / Register business</span></Link></DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => setSettingsOpen(true)}
                     className="flex items-center gap-2 cursor-pointer"
@@ -319,7 +321,7 @@ const Header = () => {
                 {/* Navigation Links */}
                 <nav className="flex-1 overflow-y-auto px-3 py-4">
                   <div className="space-y-1">
-                    {[{ href: "/", label: "Home", icon: Home }, ...navigationItems].map((item) => {
+                    {[{ href: "/", label: "Home", icon: Home }, ...navigationItems, {href:user ? '/merchants' : '/auth?merchant=1&mode=signup',label:'Merchants',icon:Store}].map((item) => {
                       const isActive = location.pathname === item.href;
                       return (
                         <Link
