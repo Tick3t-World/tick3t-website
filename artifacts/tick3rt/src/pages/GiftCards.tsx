@@ -55,6 +55,20 @@ export default function GiftCards() {
     }
   }
   const [review, setReview] = useState(false);
+  const [quote, setQuote] = useState<{key:string;value:number;available:boolean}|null>(null);
+  const [quoteError,setQuoteError]=useState<string|null>(null);
+  const [quoteBusy,setQuoteBusy]=useState(false);
+  const quoteKey=JSON.stringify([user?.id,amount,recipient,design,message,scope]);
+  async function requestQuote() {
+    if(quoteBusy || !user || !valid || !emailValid || scope!=="universal")return;
+    setQuoteBusy(true);setQuoteError(null);setQuote(null);
+    try {
+      const result=await api<{giftValueMinor:number;paymentAvailable:boolean}>("/gifts/quote",{amountMinor:Math.round(Number(amount)*100),currency:"USD",recipientEmail:recipient.trim(),design:designs[design].name,message,scope});
+      setQuote({key:quoteKey,value:result.giftValueMinor,available:result.paymentAvailable});
+    } catch {setQuoteError(quoteKey);}
+    finally {setQuoteBusy(false);}
+  }
+
   const [walletView, setWalletView] = useState("received");
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient.trim());
   const valid = /^\d+(\.\d{1,2})?$/.test(amount) && Number(amount) > 0 && Number.isFinite(Number(amount));
@@ -84,7 +98,7 @@ export default function GiftCards() {
           <div className="space-y-2"><Label htmlFor="gift-recipient">Recipient email</Label><Input id="gift-recipient" type="email" maxLength={254} value={recipient} onChange={e=>setRecipient(e.target.value)}/></div>
           <div className="space-y-2"><Label htmlFor="gift-message">Personal message (optional)</Label><textarea id="gift-message" className="w-full rounded-md border bg-background p-3" maxLength={240} value={message} onChange={e=>setMessage(e.target.value)}/><p className="text-xs text-muted-foreground">{message.length}/240</p></div>
           <Button disabled={!valid || !emailValid || scope!=="universal"} className="w-full" onClick={()=>setReview(true)}>Review gift</Button>
-          {review && valid && emailValid && scope==="universal" && <section className="rounded-xl border p-4 space-y-3" aria-label="Gift review"><h3 className="font-semibold">Review your gift</h3><dl className="text-sm space-y-2"><div className="flex justify-between gap-3"><dt>Gift value</dt><dd>USD {Number(amount).toFixed(2)}</dd></div><div className="flex justify-between gap-3"><dt>Design</dt><dd>{designs[design].name}</dd></div><div className="flex justify-between gap-3"><dt>Recipient</dt><dd className="break-all">{recipient.trim()}</dd></div></dl>{message && <p className="text-sm break-words">{message}</p>}<p className="text-sm text-muted-foreground">Final charges and payment methods require server confirmation.</p><Button disabled className="w-full">Pay securely</Button><Button variant="ghost" onClick={()=>setReview(false)}>Close review</Button></section>}<p className="text-sm text-muted-foreground" role="status">Purchases are unavailable until secure gift card payments are connected. No payment will be taken.</p>
+          {review && valid && emailValid && scope==="universal" && <section className="rounded-xl border p-4 space-y-3" aria-label="Gift review"><h3 className="font-semibold">Review your gift</h3><dl className="text-sm space-y-2"><div className="flex justify-between gap-3"><dt>Gift value</dt><dd>USD {Number(amount).toFixed(2)}</dd></div><div className="flex justify-between gap-3"><dt>Design</dt><dd>{designs[design].name}</dd></div><div className="flex justify-between gap-3"><dt>Recipient</dt><dd className="break-all">{recipient.trim()}</dd></div></dl>{message && <p className="text-sm break-words">{message}</p>}<p className="text-sm text-muted-foreground">Final charges and payment methods require server confirmation.</p>{user?<Button variant="outline" disabled={quoteBusy} onClick={()=>void requestQuote()}>{quoteBusy?"Checking…":"Validate gift with Tick3t"}</Button>:<Link to="/auth" className="underline">Sign in to validate gift</Link>}{quote?.key===quoteKey&&<p role="status">Validated gift value: USD {(quote.value/100).toFixed(2)}. {quote.available?"Payment setup is not connected in this app.":"Payment is currently unavailable."}</p>}{quoteError===quoteKey&&<p role="alert">Could not validate gift. Check the amount and try again.</p>}<Button disabled className="w-full">Pay securely</Button><Button variant="ghost" onClick={()=>setReview(false)}>Close review</Button></section>}<p className="text-sm text-muted-foreground" role="status">Purchases are unavailable until secure gift card payments are connected. No payment will be taken.</p>
         </CardContent></Card>
       </div>}
       {tab==="wallet" && <Card><CardContent className="p-8 space-y-3"><Wallet className="h-8 w-8"/><h2 className="text-xl font-semibold">Your gift card wallet</h2><div className="flex flex-wrap gap-2">{[{id:"received",label:"Received"},{id:"sent",label:"Sent"},{id:"history",label:"Activity"}].map(v=><Button key={v.id} variant={walletView===v.id?"default":"outline"} aria-pressed={walletView===v.id} onClick={()=>setWalletView(v.id)}>{v.label}</Button>)}</div><div className="rounded-xl border p-5 space-y-2"><h3 className="font-semibold">{walletView==="received"?"Available balances":walletView==="sent"?"Gifts you have sent":"Transaction history"}</h3>{isLoading ? <p role="status">Checking session…</p> : !user ? <Link className="underline" to="/auth">Sign in to view your gifts</Link> : wallet.isPending ? <p role="status">Loading your gifts…</p> : wallet.isError ? <div><p role="alert">Could not load gift records.</p><Button variant="outline" onClick={()=>wallet.refetch()}>Retry</Button></div> : wallet.data && <div className="space-y-3">
