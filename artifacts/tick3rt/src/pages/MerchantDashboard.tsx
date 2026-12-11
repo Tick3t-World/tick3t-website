@@ -11,6 +11,17 @@ import { Card, CardContent } from "@/components/ui/card";
 import { api, useAuth } from "@/contexts/AuthContext";
 
 type Membership = {role:"owner"|"manager"|"cashier";merchant:{id:string;displayName:string;country:string;status:"pending"|"verified"|"suspended"}};
+function StaffDirectory({merchantId,userId}:{merchantId:string;userId:string}){
+ const [busy,setBusy]=useState(false),[feedback,setFeedback]=useState("");
+ const directory=useQuery({queryKey:["merchant-staff",userId,merchantId],queryFn:()=>api<{members:{id:string;role:string;active:boolean;user:{email:string};branchAssignments:{branch:{id:string;name:string}}[]}[];invitations:{id:string;email:string;role:string;expiresAt:string}[]}>("/merchants/"+encodeURIComponent(merchantId)+"/staff"),retry:false,gcTime:0});
+ async function revoke(kind:"staff"|"invitations",id:string){
+  if(busy||!window.confirm("Revoke this access or invitation?"))return;
+  setBusy(true);setFeedback("");
+  try{await api("/merchants/"+encodeURIComponent(merchantId)+"/"+kind+"/"+encodeURIComponent(id)+"/revoke",{});setFeedback("Revoked.");}
+  catch{setFeedback("Could not revoke access.");}finally{await directory.refetch();setBusy(false);}
+ }
+ return <section className="border-t pt-4 space-y-3"><h3 className="font-semibold">Staff directory</h3><Button variant="outline" disabled={busy} onClick={()=>void directory.refetch()}>Refresh staff</Button>{directory.isPending?<p role="status">Loading staff…</p>:directory.isError?<p role="alert">Could not load staff.</p>:<>{directory.data?.members.map(m=><div key={m.id} className="rounded-lg border p-3 space-y-1"><p className="break-all">{m.user.email}</p><p className="text-sm">{m.role} · {m.active?"Active":"Revoked"}</p><p className="text-sm break-words">{m.branchAssignments.map(a=>a.branch.name).join(", ")}</p>{m.active&&m.role!=="owner"&&<Button variant="outline" disabled={busy} onClick={()=>void revoke("staff",m.id)}>Revoke access</Button>}</div>)}<h4 className="font-medium">Pending invitations</h4>{directory.data?.invitations.length?directory.data.invitations.map(i=><div key={i.id} className="rounded-lg border p-3 space-y-1"><p className="break-all">{i.email}</p><p className="text-sm">{i.role} · Expires {new Date(i.expiresAt).toLocaleString()}</p><Button variant="outline" disabled={busy} onClick={()=>void revoke("invitations",i.id)}>Revoke invitation</Button></div>):<p className="text-sm text-muted-foreground">No pending invitations.</p>}</>}{feedback&&<p role="status">{feedback}</p>}</section>;
+}
 function StaffInvite({merchantId,branches}:{merchantId:string;branches:{id:string;name:string;active:boolean}[]}){
  const [email,setEmail]=useState(""),[role,setRole]=useState("cashier"),[selected,setSelected]=useState<string[]>([]),[busy,setBusy]=useState(false),[feedback,setFeedback]=useState(""),[token,setToken]=useState("");
  const ids=selected.filter(id=>branches.some(b=>b.id===id&&b.active));
@@ -40,7 +51,7 @@ function BranchManager({merchantId,role,userId}:{merchantId:string;role:Membersh
  return <section className="border-t pt-4 space-y-3"><h3 className="font-semibold">Store branches</h3>
  {branches.isPending?<p role="status">Loading branches…</p>:branches.isError?<Button variant="outline" onClick={()=>branches.refetch()}>Retry branches</Button>:branches.data?.branches.length?branches.data.branches.map(b=><div key={b.id} className="rounded-lg border p-3"><p className="font-medium">{b.name}</p><p className="text-sm text-muted-foreground break-words">{b.address}</p><p className="text-xs">{b.active?"Active":"Inactive"}</p></div>):<p className="text-sm text-muted-foreground">No assigned branches.</p>}
  {role==="owner"&&<><Label htmlFor={"branch-name-"+merchantId}>Branch name</Label><Input id={"branch-name-"+merchantId} value={name} maxLength={100} onChange={e=>setName(e.target.value)}/><Label htmlFor={"branch-address-"+merchantId}>Branch address</Label><Input id={"branch-address-"+merchantId} value={address} maxLength={500} onChange={e=>setAddress(e.target.value)}/><Button disabled={busy||name.trim().length<2||address.trim().length<5} onClick={()=>void create()}>{busy?"Saving…":"Add branch"}</Button></>}
- {feedback&&<p role="status">{feedback}</p>}{role==="owner"&&branches.data&&<StaffInvite merchantId={merchantId} branches={branches.data.branches}/>}</section>;
+ {feedback&&<p role="status">{feedback}</p>}{role==="owner"&&branches.data&&<><StaffInvite merchantId={merchantId} branches={branches.data.branches}/><StaffDirectory merchantId={merchantId} userId={userId}/></>}</section>;
 }
 export default function MerchantDashboard(){
  const {user,isLoading}=useAuth();
