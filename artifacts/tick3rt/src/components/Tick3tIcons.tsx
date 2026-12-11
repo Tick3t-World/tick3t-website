@@ -1,0 +1,22 @@
+import { createLucideIcon } from "lucide-react";
+
+// Signature motifs: ticket notches, perforations and live-stage lighting.
+// Keep the standard icon prop/ref contract for existing consumers.
+export const StageSpotlight = createLucideIcon("StageSpotlight", [
+  ["path", { d: "M5 3h8l3 6-6 4-5-5z", key: "housing" }],
+  ["path", { d: "m12 12-5 8h15l-6-11M3 3v7", key: "beam" }],
+  ["path", { d: "M10 17h8", key: "stage" }],
+]);
+export const PriorityPass = createLucideIcon("PriorityPass", [
+  ["path", { d: "M3 5h18v4a3 3 0 0 0 0 6v4H3v-4a3 3 0 0 0 0-6z", key: "ticket" }],
+  ["path", { d: "M8 5v2m0 4v2m0 4v2m4-10 4 3-4 3", key: "priority" }],
+]);
+export const DiscoveryPass = createLucideIcon("DiscoveryPass", [
+  ["path", { d: "M3 5h18v4a3 3 0 0 0 0 6v4H3v-4a3 3 0 0 0 0-6z", key: "ticket" }],
+  ["circle", { cx: "11", cy: "11", r: "3", key: "lens" }],
+  ["path", { d: "m13 13 4 4", key: "handle" }],
+]);
+export const GiftPass = createLucideIcon("GiftPass", [
+  ["path", { d: "M3 8h18v3a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4zM12 8v11", key: "ticket" }],
+  ["path", { d: "M12 8C3 8 5 1 9 4l3 4c9 0 7-7 3-4z", key: "ribbon" }],
+]);
