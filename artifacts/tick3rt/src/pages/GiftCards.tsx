@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, useAuth } from "@/contexts/AuthContext";
 import { Link } from "react-router-dom";
@@ -29,6 +29,31 @@ export default function GiftCards() {
   const [recipient, setRecipient] = useState("");
   const [message, setMessage] = useState("");
   const [code, setCode] = useState("");
+  const [claimState, setClaimState] = useState<{ userId: string; text: string; error: boolean } | null>(null);
+  const [claimBusy, setClaimBusy] = useState(false);
+  const claimLock = useRef(false);
+  const currentUser = useRef(user?.id);
+  currentUser.current = user?.id;
+  async function claimGift(giftId?: string) {
+    if (!user || claimLock.current || (!giftId && (code.trim().length < 16 || code.trim().length > 128))) return;
+    const userId = user.id;
+    claimLock.current = true;
+    setClaimBusy(true);
+    setClaimState(null);
+    try {
+      const result = await api<{id: string; status: string}>(giftId ? "/gifts/recover" : "/gifts/claim", giftId ? {giftId} : {code: code.trim()});
+      if (result.status !== "claimed") throw new Error("Claim not confirmed");
+      if (currentUser.current !== userId) return;
+      setCode("");
+      setClaimState({userId, text: "Gift claimed. View it in your wallet.", error: false});
+      await Promise.all([wallet.refetch(), unclaimed.refetch()]);
+    } catch {
+      if (currentUser.current === userId) setClaimState({userId, text: "Could not claim this gift. Check the code, verify your email or try again.", error: true});
+    } finally {
+      claimLock.current = false;
+      setClaimBusy(false);
+    }
+  }
   const [review, setReview] = useState(false);
   const [walletView, setWalletView] = useState("received");
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient.trim());
@@ -65,8 +90,9 @@ export default function GiftCards() {
       {tab==="wallet" && <Card><CardContent className="p-8 space-y-3"><Wallet className="h-8 w-8"/><h2 className="text-xl font-semibold">Your gift card wallet</h2><div className="flex flex-wrap gap-2">{[{id:"received",label:"Received"},{id:"sent",label:"Sent"},{id:"history",label:"Activity"}].map(v=><Button key={v.id} variant={walletView===v.id?"default":"outline"} aria-pressed={walletView===v.id} onClick={()=>setWalletView(v.id)}>{v.label}</Button>)}</div><div className="rounded-xl border p-5 space-y-2"><h3 className="font-semibold">{walletView==="received"?"Available balances":walletView==="sent"?"Gifts you have sent":"Transaction history"}</h3>{isLoading ? <p role="status">Checking session…</p> : !user ? <Link className="underline" to="/auth">Sign in to view your gifts</Link> : wallet.isPending ? <p role="status">Loading your gifts…</p> : wallet.isError ? <div><p role="alert">Could not load gift records.</p><Button variant="outline" onClick={()=>wallet.refetch()}>Retry</Button></div> : wallet.data && <div className="space-y-3">
             {walletView==="history" ? (wallet.data.received.flatMap(g=>(g.entries??[]).map(e=>({...e,currency:g.currency}))).sort((a,b)=>b.createdAt.localeCompare(a.createdAt)).map(e=><div key={e.id} className="flex justify-between gap-3 border-b py-2"><span>{e.kind} · {new Date(e.createdAt).toLocaleDateString()}</span><span>{money(e.deltaMinor,e.currency)}</span></div>)) : (walletView==="received"?wallet.data.received:wallet.data.sent).map(g=><div key={g.id} className="rounded-xl border p-4"><p className="font-semibold">{g.design}</p><p>{money(g.balanceMinor??g.originalMinor,g.currency)}</p>{g.recipientEmail&&<p className="break-all text-sm">{g.recipientEmail}</p>}<p className="text-sm text-muted-foreground">{g.revokedAt?"Revoked":g.expiresAt&&new Date(g.expiresAt)<=new Date()?"Expired":g.expiresAt?"Valid until "+new Date(g.expiresAt).toLocaleDateString():"No expiry recorded"}</p></div>)}
             {(walletView==="history"?wallet.data.received.every(g=>!g.entries?.length):(walletView==="received"?wallet.data.received:wallet.data.sent).length===0)&&<p className="text-muted-foreground">No records to display.</p>}
-          </div>}{user&&walletView==="received"&&<div className="border-t pt-4 space-y-2"><h3 className="font-semibold">Unclaimed gifts</h3>{unclaimed.isPending?<p>Loading…</p>:unclaimed.isError?<Button variant="outline" onClick={()=>unclaimed.refetch()}>Retry unclaimed gifts</Button>:unclaimed.data?.gifts.length?unclaimed.data.gifts.map(g=><div key={g.id} className="rounded-lg border p-3">{g.design} · {money(g.originalMinor,g.currency)}</div>):<p className="text-muted-foreground">No unclaimed gifts found.</p>}</div>}</div><Button variant="outline" onClick={()=>setTab("redeem")}>Redeem a code</Button></CardContent></Card>}
-      {tab==="redeem" && <Card className="max-w-xl"><CardContent className="p-6 space-y-4"><h2 className="text-xl font-semibold">Redeem a gift card or voucher</h2><Label htmlFor="voucher-code">Your code</Label><Input id="voucher-code" autoComplete="off" maxLength={128} value={code} onChange={e=>setCode(e.target.value)} placeholder="Enter your code"/><p className="text-xs text-muted-foreground">Enter the code exactly as supplied. Gift cards and promotional vouchers may have different eligibility rules.</p><Button disabled className="w-full">Redeem code</Button><p className="text-sm text-muted-foreground">Redemption is unavailable until secure code verification is connected.</p></CardContent></Card>}
+          </div>}{user&&walletView==="received"&&<div className="border-t pt-4 space-y-2"><h3 className="font-semibold">Unclaimed gifts</h3>{unclaimed.isPending?<p>Loading…</p>:unclaimed.isError?<Button variant="outline" onClick={()=>unclaimed.refetch()}>Retry unclaimed gifts</Button>:unclaimed.data?.gifts.length?unclaimed.data.gifts.map(g=><div key={g.id} className="rounded-lg border p-3">{g.design} · {money(g.originalMinor,g.currency)}<Button className="mt-2 block" disabled={claimBusy} onClick={()=>void claimGift(g.id)}>Claim gift</Button></div>):<p className="text-muted-foreground">No unclaimed gifts found.</p>}</div>}</div><Button variant="outline" onClick={()=>setTab("redeem")}>Redeem a code</Button></CardContent></Card>}
+      {tab==="redeem" && <Card className="max-w-xl"><CardContent className="p-6 space-y-4"><h2 className="text-xl font-semibold">Redeem a gift card or voucher</h2><Label htmlFor="voucher-code">Your code</Label><Input id="voucher-code" autoComplete="off" maxLength={128} value={code} onChange={e=>setCode(e.target.value)} placeholder="Enter your code"/><p className="text-xs text-muted-foreground">Enter the code exactly as supplied. Gift cards and promotional vouchers may have different eligibility rules.</p>{user ? <Button disabled={claimBusy || code.trim().length<16 || code.trim().length>128} className="w-full" onClick={()=>void claimGift()}>{claimBusy?"Checking…":"Claim gift card"}</Button> : <Link className="underline" to="/auth">Sign in to claim a gift</Link>}<p className="text-sm text-muted-foreground">Promotional voucher redemption is not yet available.</p></CardContent></Card>}
+      {claimState && claimState.userId===user?.id && <p role={claimState.error?"alert":"status"} className="rounded-lg border p-3">{claimState.text}</p>}
       <p className="flex items-center gap-2 text-sm text-muted-foreground"><ShieldCheck size={18}/> Gift balances and redemption must be verified by Tick3t.</p>
     </main><Footer/>
   </div>;
