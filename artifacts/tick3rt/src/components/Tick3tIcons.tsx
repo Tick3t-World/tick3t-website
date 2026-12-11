@@ -29,3 +29,14 @@ export const PremiumPass = createLucideIcon("PremiumPass", [
   ["path", { d: "M3 5h18v4a3 3 0 0 0 0 6v4H3v-4a3 3 0 0 0 0-6z", key: "ticket" }],
   ["path", { d: "m8 10 4-3 4 3-4 6zM8 10h8", key: "premium" }],
 ]);
+
+export const ExpressScan = createLucideIcon("ExpressScan", [
+  ["path", { d: "M3 8V4h5m8 0h5v4m0 8v4h-5m-8 0H3v-4M2 12h6m-3 4h3m3-9 6 5-6 5", key: "scan" }],
+]);
+export const TicketDesignTool = createLucideIcon("TicketDesignTool", [
+  ["path", { d: "M3 5h18v4a3 3 0 0 0 0 6v4H3v-4a3 3 0 0 0 0-6zM8 5v2m0 4v2m0 4v2", key: "ticket" }],
+  ["path", { d: "m11 15 1-4 4-4 3 3-4 4z", key: "design" }],
+]);
+export const TicketPattern = createLucideIcon("TicketPattern", [
+  ["path", { d: "M3 5h18v4a3 3 0 0 0 0 6v4H3v-4a3 3 0 0 0 0-6zM8 8l4 4-4 4m5-8 4 4-4 4", key: "pattern" }],
+]);
