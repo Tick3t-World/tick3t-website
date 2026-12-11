@@ -1,3 +1,4 @@
+import RetailGiftCatalogue from "@/components/RetailGiftCatalogue";
 import { useState, useRef } from "react";
 import VoucherPreview from "@/components/VoucherPreview";
 import { useQuery } from "@tanstack/react-query";
@@ -100,8 +101,9 @@ export default function GiftCards() {
         <p className="text-muted-foreground mt-3">Personalise a digital gift card, manage your gifts or redeem a voucher.</p>
       </section>
       <nav aria-label="Gifting sections" className="flex flex-wrap gap-2">
-        {[{id:"gift",label:"Send a gift",Icon:Gift},{id:"wallet",label:"My gift cards",Icon:Wallet},{id:"redeem",label:"Redeem",Icon:Ticket}].map(({id,label,Icon})=><Button key={id} variant={tab===id?"default":"outline"} aria-pressed={tab===id} onClick={()=>setTab(id)}><Icon className="mr-2 h-4 w-4"/>{label}</Button>)}
+        {[{id:"retail",label:"Shop stores",Icon:Gift},{id:"gift",label:"Send a gift",Icon:Gift},{id:"wallet",label:"My gift cards",Icon:Wallet},{id:"redeem",label:"Redeem",Icon:Ticket}].map(({id,label,Icon})=><Button key={id} variant={tab===id?"default":"outline"} aria-pressed={tab===id} onClick={()=>setTab(id)}><Icon className="mr-2 h-4 w-4"/>{label}</Button>)}
       </nav>
+      {tab==="retail" && <RetailGiftCatalogue/>}
       {tab==="gift" && <div className="grid lg:grid-cols-2 gap-6">
         <section className="space-y-4">
           <div className={`rounded-3xl bg-gradient-to-br ${designs[design].style} text-white p-7 aspect-[1.65] flex flex-col justify-between shadow-lg`}>
