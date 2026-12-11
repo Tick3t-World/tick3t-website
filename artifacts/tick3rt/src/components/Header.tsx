@@ -1,3 +1,4 @@
+import { GiftPass as Gift } from "./Tick3tIcons";
 import { useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -8,10 +9,7 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
   DropdownMenuLabel, DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import {
-  Menu, User, Calendar, ShoppingBag, Gift, LayoutDashboard, Plus, LogOut,
-  Ticket, AtSign, ChevronDown, Home, Bell, Archive, Settings, X,
-} from "lucide-react";
+import { Menu, User, Calendar, ShoppingBag, LayoutDashboard, Plus, LogOut, Ticket, AtSign, ChevronDown, Home, Bell, Archive, Settings, X } from "lucide-react";
 import {
   Popover, PopoverContent, PopoverTrigger,
 } from "@/components/ui/popover";
