@@ -1,3 +1,4 @@
+import RetailVoucherWallet from '@/components/RetailVoucherWallet';
 import RetailPresentation from '@/components/RetailPresentation';
 import RetailPaymentRequests from "@/components/RetailPaymentRequests";
 import MultiStoreGift from "@/components/MultiStoreGift";
@@ -108,6 +109,7 @@ export default function GiftCards() {
       </nav>
       {tab==="retail" && <RetailGiftCatalogue/>}
       {tab==="wallet" && <RetailPaymentRequests/>}
+      {tab==="wallet" && <RetailVoucherWallet/>}
       {tab==="multi-store" && <MultiStoreGift/>}
       {tab==="gift" && <div className="grid lg:grid-cols-2 gap-6">
         <section className="space-y-4">
