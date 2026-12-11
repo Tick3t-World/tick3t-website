@@ -1,0 +1,7 @@
+import {useState} from 'react';
+import {useQuery} from '@tanstack/react-query';
+import {api,useAuth} from '@/contexts/AuthContext';
+import {Button} from '@/components/ui/button';
+type History={items:{paymentId:string;status:string;fulfillmentStatus:string;amountMinor:number;currency:string;createdAt:string}[];hasMore:boolean};
+export default function RetailOrderHistory(){const {user}=useAuth();return user?<HistoryView key={user.id} userId={user.id}/>:null;}
+function HistoryView({userId}:{userId:string}){const [page,P]=useState(1);const q=useQuery({queryKey:['retail-order-history',userId,page],queryFn:()=>api<History>('/gifts/retail-checkout/history?page='+page),retry:false,gcTime:0});return <section className="space-y-3 border-t pt-4"><h3>Retail purchase history</h3><Button variant="outline" disabled={q.isFetching} onClick={()=>void q.refetch()}>Refresh orders</Button>{q.isPending?<p>Loading orders…</p>:q.isError?<p role="alert">Unable to load orders.</p>:q.data?.items.length?q.data.items.map(p=><article key={p.paymentId} className="border rounded p-3"><p>{p.currency} {(p.amountMinor/100).toFixed(2)} · {p.status}</p><p>{p.fulfillmentStatus.replace(/_/g,' ')} · {new Date(p.createdAt).toLocaleDateString()}</p><p className="break-all">{p.paymentId}</p></article>):<p>No orders.</p>}<Button disabled={page===1} onClick={()=>P(p=>p-1)}>Previous</Button> <Button disabled={!q.data?.hasMore} onClick={()=>P(p=>p+1)}>Next</Button></section>;}
