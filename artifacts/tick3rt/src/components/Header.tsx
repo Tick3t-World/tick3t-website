@@ -54,7 +54,7 @@ const Header = () => {
   const marketplaceItems = [
     { href: "/marketplace", label: "Ticket Resale", description: "Verified resale market", icon: ShoppingBag, disabled: false },
     { href: "/marketplace/usernames", label: "Usernames", description: "Own your @handle", icon: AtSign, disabled: false },
-    { href: "/marketplace/gift-cards-vouchers", label: "Gift cards & vouchers", description: "Coming soon", icon: Gift, disabled: true },
+    { href: "/marketplace/gift-cards-vouchers", label: "Gift cards & vouchers", description: "Send gifts and manage vouchers", icon: Gift, disabled: false },
   ];
 
   const logoClass = theme === "dark" ? "" : "invert";
