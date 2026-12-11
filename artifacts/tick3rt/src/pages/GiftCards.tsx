@@ -1,3 +1,4 @@
+import RetailPaymentRequests from "@/components/RetailPaymentRequests";
 import MultiStoreGift from "@/components/MultiStoreGift";
 import RetailGiftCatalogue from "@/components/RetailGiftCatalogue";
 import { useState, useRef } from "react";
@@ -105,6 +106,7 @@ export default function GiftCards() {
         {[{id:"retail",label:"Shop stores",Icon:Gift},{id:"multi-store",label:"Multi-store gift",Icon:Gift},{id:"gift",label:"Send a gift",Icon:Gift},{id:"wallet",label:"My gift cards",Icon:Wallet},{id:"redeem",label:"Redeem",Icon:Ticket}].map(({id,label,Icon})=><Button key={id} variant={tab===id?"default":"outline"} aria-pressed={tab===id} onClick={()=>setTab(id)}><Icon className="mr-2 h-4 w-4"/>{label}</Button>)}
       </nav>
       {tab==="retail" && <RetailGiftCatalogue/>}
+      {tab==="wallet" && <RetailPaymentRequests/>}
       {tab==="multi-store" && <MultiStoreGift/>}
       {tab==="gift" && <div className="grid lg:grid-cols-2 gap-6">
         <section className="space-y-4">
