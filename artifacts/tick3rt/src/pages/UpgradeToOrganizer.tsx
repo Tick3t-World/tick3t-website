@@ -1,3 +1,4 @@
+import { PriorityPass as Zap } from "../components/Tick3tIcons";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import Header from "@/components/Header";
@@ -5,7 +6,7 @@ import Footer from "@/components/Footer";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Check, Zap, Calendar, BarChart3, Shield, Loader2, Star, Users } from "lucide-react";
+import { Check, Calendar, BarChart3, Shield, Loader2, Star, Users } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 
