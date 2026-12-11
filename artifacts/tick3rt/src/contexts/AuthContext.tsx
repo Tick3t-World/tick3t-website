@@ -59,8 +59,8 @@ type ServerUser = { id: string; email: string; role?: { role?: string }; profile
 type Tokens = { accessToken: string };
 let sessionEpoch = 0;
 // Serialize cookie-mutating requests across tabs where Web Locks is available.
-function withSessionLock<T>(action: () => Promise<T>): Promise<T> {
-  return typeof navigator !== "undefined" && navigator.locks
+async function withSessionLock<T>(action: () => Promise<T>): Promise<T> {
+  return await typeof navigator !== "undefined" && navigator.locks
     ? navigator.locks.request("tick3t-browser-session", action)
     : action();
 }
