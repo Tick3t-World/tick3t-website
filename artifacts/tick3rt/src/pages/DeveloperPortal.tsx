@@ -1,3 +1,4 @@
+import { StageSpotlight as Sparkles, ExpressScan as Zap } from "../components/Tick3tIcons";
 import { useState } from "react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -7,24 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import {
-  Code2,
-  KeyRound,
-  Radio,
-  Instagram,
-  Twitter,
-  Twitch,
-  Youtube,
-  ShieldCheck,
-  Webhook,
-  Terminal,
-  Copy,
-  BookOpen,
-  Sparkles,
-  Lock,
-  Zap,
-  Globe,
-} from "lucide-react";
+import { Code2, KeyRound, Radio, Instagram, Twitter, Twitch, Youtube, ShieldCheck, Webhook, Terminal, Copy, BookOpen, Lock, Globe } from "lucide-react";
 
 const CodeBlock = ({ code, lang = "bash" }: { code: string; lang?: string }) => {
   const copy = () => {

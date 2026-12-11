@@ -1,10 +1,11 @@
+import { GiftPass as Gift } from "./Tick3tIcons";
 
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Mail, Wallet, Gift, Shield, ArrowRight, CheckCircle, Info } from "lucide-react";
+import { Mail, Wallet, Shield, ArrowRight, CheckCircle, Info } from "lucide-react";
 import WalletConnect from "./WalletConnect";
 
 interface TicketClaimFlowProps {

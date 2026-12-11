@@ -1,10 +1,11 @@
+import { LiveCelebration as Sparkles } from "../components/Tick3tIcons";
 
 import { useState } from "react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import CreateEventSteps from "@/components/CreateEventSteps";
 import { Card, CardContent } from "@/components/ui/card";
-import { Sparkles } from "lucide-react";
+
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";

@@ -1,5 +1,6 @@
+import { ExpressScan as Zap } from "./Tick3tIcons";
 import { Link } from "react-router-dom";
-import { ShieldCheck, Zap, Globe } from "lucide-react";
+import { ShieldCheck, Globe } from "lucide-react";
 import { useTheme } from "next-themes";
 import { useEffect, useState } from "react";
 import tick3tLogo from "@assets/tick3t-light_1786308665024.png";

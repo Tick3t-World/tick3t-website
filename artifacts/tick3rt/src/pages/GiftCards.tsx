@@ -12,7 +12,8 @@ import { Link } from "react-router-dom";
 
 type Gift = { brandedProductSnapshot?:{title:string;terms:string;brandColor:string;accentColor:string;logoUrl:string|null;backgroundUrl:string|null}|null; scope?:string; merchantRestrictions?:{merchant:{id:string;displayName:string;status:string}}[]; id: string; currency: string; originalMinor: number; balanceMinor?: number; design: string; recipientEmail?: string; claimed?: boolean; notificationSubmittedAt?: string | null; notificationFailedAt?: string | null; expiresAt?: string | null; revokedAt?: string | null; entries?: { id: string; deltaMinor: number; kind: string; createdAt: string }[] };
 const money = (minor: number, currency: string) => currency + " " + (minor / 100).toFixed(2);
-import { Gift, Wallet, Ticket, ShieldCheck } from "lucide-react";
+import { GiftPass as Gift } from "../components/Tick3tIcons";
+import { Wallet, Ticket, ShieldCheck } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";

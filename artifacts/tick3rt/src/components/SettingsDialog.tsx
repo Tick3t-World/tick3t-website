@@ -1,3 +1,4 @@
+import { GiftPass as Gift } from "./Tick3tIcons";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -9,10 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
-import {
-  ChevronRight, Ticket, Cpu, Shield, CreditCard, Gift,
-  HelpCircle, LogOut, Copy, Check, Pencil, Wallet, CheckCircle, Bell,
-} from "lucide-react";
+import { ChevronRight, Ticket, Cpu, Shield, CreditCard, HelpCircle, LogOut, Copy, Check, Pencil, Wallet, CheckCircle, Bell } from "lucide-react";
 
 function genReferral(name: string) {
   const slug = name.replace(/\s/g, "").toUpperCase().slice(0, 4) || "USER";
