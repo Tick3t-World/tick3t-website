@@ -24,6 +24,7 @@ import NotFound from "./pages/NotFound";
 import DeveloperPortal from "./pages/DeveloperPortal";
 import UsernameMarketplace from "./pages/UsernameMarketplace";
 import GiftCards from "./pages/GiftCards";
+import MerchantDashboard from "./pages/MerchantDashboard";
 
 const queryClient = new QueryClient();
 
@@ -48,6 +49,7 @@ const App = () => (
               <Route path="/marketplace" element={<Marketplace />} />
               <Route path="/marketplace/usernames" element={<UsernameMarketplace />} />
               <Route path="/marketplace/gift-cards-vouchers" element={<GiftCards />} />
+              <Route path="/merchants" element={<MerchantDashboard />} />
               <Route path="/auth" element={<Auth />} />
               <Route path="/reset-password" element={<ResetPassword />} />
               <Route path="/event/:id" element={<EventDetail />} />
