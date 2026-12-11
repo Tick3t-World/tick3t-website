@@ -20,3 +20,12 @@ export const GiftPass = createLucideIcon("GiftPass", [
   ["path", { d: "M3 8h18v3a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4zM12 8v11", key: "ticket" }],
   ["path", { d: "M12 8C3 8 5 1 9 4l3 4c9 0 7-7 3-4z", key: "ribbon" }],
 ]);
+
+export const LiveCelebration = createLucideIcon("LiveCelebration", [
+  ["path", { d: "M3 19h18M5 19v-5h14v5M8 14l-4-7m12 7 4-7M12 3v7", key: "stage" }],
+  ["path", { d: "m8 5 1 3m7-3-1 3M9 17h6", key: "lights" }],
+]);
+export const PremiumPass = createLucideIcon("PremiumPass", [
+  ["path", { d: "M3 5h18v4a3 3 0 0 0 0 6v4H3v-4a3 3 0 0 0 0-6z", key: "ticket" }],
+  ["path", { d: "m8 10 4-3 4 3-4 6zM8 10h8", key: "premium" }],
+]);
