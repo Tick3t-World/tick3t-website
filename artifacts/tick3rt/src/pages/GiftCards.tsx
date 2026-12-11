@@ -15,6 +15,7 @@ const designs = [
 export default function GiftCards() {
   const [tab, setTab] = useState("gift");
   const [design, setDesign] = useState(0);
+  const [scope, setScope] = useState("universal");
   const [amount, setAmount] = useState("25");
   const [recipient, setRecipient] = useState("");
   const [message, setMessage] = useState("");
@@ -35,12 +36,13 @@ export default function GiftCards() {
         <section className="space-y-4">
           <div className={`rounded-3xl bg-gradient-to-br ${designs[design].style} text-white p-7 aspect-[1.65] flex flex-col justify-between shadow-lg`}>
             <div className="flex justify-between items-center"><span className="text-2xl font-bold tracking-tight">Tick3t</span><Gift size={30}/></div>
-            <div><p className="text-sm text-white/80">Digital gift card · Preview</p><p className="text-4xl font-bold">{valid?Number(amount).toLocaleString("en-US",{style:"currency",currency:"USD"}):"—"}</p><p className="mt-2 break-words">{recipient || "For someone special"}</p></div>
+            <div><p className="text-sm text-white/80">{scope==="event"?"Event gift":scope==="organizer"?"Organizer gift card":"Digital gift card"} · Preview</p><p className="text-4xl font-bold">{valid?Number(amount).toLocaleString("en-US",{style:"currency",currency:"USD"}):"—"}</p><p className="mt-2 break-words">{recipient || "For someone special"}</p></div>
           </div>
           <div className="flex flex-wrap gap-2">{designs.map((d,i)=><Button key={d.name} variant={i===design?"default":"outline"} aria-pressed={i===design} onClick={()=>setDesign(i)}>{d.name}</Button>)}</div>
         </section>
         <Card><CardContent className="p-6 space-y-5">
           <h2 className="text-xl font-semibold">Make it personal</h2>
+          <fieldset className="space-y-2"><legend className="font-medium text-sm">Gift type</legend>{[{id:"universal",label:"Tick3t gift card"},{id:"organizer",label:"Organizer gift card"},{id:"event",label:"Gift an event"}].map(t=><label key={t.id} className="flex items-center gap-3 rounded-xl border p-3 text-sm"><input type="radio" name="gift-type" checked={scope===t.id} onChange={()=>setScope(t.id)}/>{t.label}</label>)}{scope!=="universal"&&<p role="status" className="text-sm text-muted-foreground">Eligible {scope==="event"?"events":"organizers"} cannot be loaded yet. No selection or purchase is available.</p>}</fieldset>
           <div className="space-y-2"><Label htmlFor="gift-amount">Amount (USD)</Label><div className="flex flex-wrap gap-2">{[10,25,50,100].map(n=><Button key={n} variant={amount===String(n)?"default":"outline"} onClick={()=>setAmount(String(n))}>${n}</Button>)}</div><Input id="gift-amount" inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)} aria-invalid={!valid}/></div>
           <div className="space-y-2"><Label htmlFor="gift-recipient">Recipient email</Label><Input id="gift-recipient" type="email" maxLength={254} value={recipient} onChange={e=>setRecipient(e.target.value)}/></div>
           <div className="space-y-2"><Label htmlFor="gift-message">Personal message (optional)</Label><textarea id="gift-message" className="w-full rounded-md border bg-background p-3" maxLength={240} value={message} onChange={e=>setMessage(e.target.value)}/><p className="text-xs text-muted-foreground">{message.length}/240</p></div>
