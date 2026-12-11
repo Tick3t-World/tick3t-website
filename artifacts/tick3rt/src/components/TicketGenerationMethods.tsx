@@ -1,3 +1,4 @@
+import { DiscoveryPass as Lightbulb, ExpressScan as Zap } from "./Tick3tIcons";
 import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -6,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
-import { AlertTriangle, Check, Clock, ExternalLink, Fingerprint, Info, Lightbulb, QrCode, Shield, Users, Zap } from "lucide-react";
+import { AlertTriangle, Check, Clock, ExternalLink, Fingerprint, Info, QrCode, Shield, Users } from "lucide-react";
 import { useTheme } from "next-themes";
 import Tick3tMark from "./Tick3tMark";
 import vouchLight from "@/assets/vouch_light.png";

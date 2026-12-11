@@ -1,3 +1,4 @@
+import { GiftPass as Gift } from "../components/Tick3tIcons";
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import Header from "@/components/Header";
@@ -11,12 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { VaultToolbar } from "@/components/vault/VaultToolbar";
 import OrganizerVault from "@/components/vault/OrganizerVault";
 import QRCodeLib from "qrcode";
-import {
-  Calendar, MapPin, Clock, Wallet,
-  DollarSign, Tag, ArrowUpRight, Shield, ExternalLink,
-  TrendingUp, Banknote, Download, Archive,
-  Music, BadgeCheck, GraduationCap, Gift, Award, AtSign,
-} from "lucide-react";
+import { Calendar, MapPin, Clock, Wallet, DollarSign, Tag, ArrowUpRight, Shield, ExternalLink, TrendingUp, Banknote, Download, Archive, Music, BadgeCheck, GraduationCap, Award, AtSign } from "lucide-react";
 
 type VaultCategory = "concert" | "membership" | "course" | "giftcard" | "badge" | "username";
 

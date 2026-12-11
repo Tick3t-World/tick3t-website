@@ -1,3 +1,4 @@
+import { GiftPass as Gift, DiscoveryPass as Lightbulb, PriorityPass as Zap } from "./Tick3tIcons";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
@@ -5,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Check, Clock, DollarSign, Gift, Lightbulb, MapPin, QrCode, Shield, Star, Users, Zap } from "lucide-react";
+import { Check, Clock, DollarSign, MapPin, QrCode, Shield, Star, Users } from "lucide-react";
 import Tick3tMark from "./Tick3tMark";
 
 export interface TicketFeaturesConfig {

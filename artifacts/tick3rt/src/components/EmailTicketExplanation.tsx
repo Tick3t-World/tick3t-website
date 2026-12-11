@@ -1,7 +1,8 @@
+import { GiftPass as Gift } from "./Tick3tIcons";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Mail, Shield, Smartphone, Gift, ArrowRight } from "lucide-react";
+import { Mail, Shield, Smartphone, ArrowRight } from "lucide-react";
 
 const EmailTicketExplanation = () => {
   const steps = [

@@ -1,3 +1,4 @@
+import { StageSpotlight as Sparkles, PremiumPass as Crown, ExpressScan as Zap } from "../components/Tick3tIcons";
 import { useEffect, useMemo, useState } from "react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -15,13 +16,7 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import {
-  AtSign, Search, Sparkles, Flame, Crown, Tag, TrendingUp, TrendingDown, Shield,
-  LayoutGrid, Rows3, Gavel, Star, Eye, Zap, Globe, Clock, ArrowUpRight, ArrowDownRight,
-  Activity, Hammer, Wallet, ShieldCheck, Info, ChevronRight, Filter, BarChart3,
-  MessageSquare, Check, X as XIcon, RefreshCw, Lock, Handshake, AlertTriangle, Ban,
-  SlidersHorizontal, ChevronDown,
-} from "lucide-react";
+import { AtSign, Search, Flame, Tag, TrendingUp, TrendingDown, Shield, LayoutGrid, Rows3, Gavel, Star, Eye, Globe, Clock, ArrowUpRight, ArrowDownRight, Activity, Hammer, Wallet, ShieldCheck, Info, ChevronRight, Filter, BarChart3, MessageSquare, Check, X as XIcon, RefreshCw, Lock, Handshake, AlertTriangle, Ban, SlidersHorizontal, ChevronDown } from "lucide-react";
 
 /* -----------------------------------------------------------
    Types
