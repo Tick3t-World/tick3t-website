@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,11 +21,12 @@ type Mode = "signin" | "signup" | "forgot";
 
 const Auth = () => {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const { isAuthenticated, isOrganizer, signIn, signUp, signInWithOAuth, requestPasswordReset } = useAuth();
   const { toast } = useToast();
 
-  const [mode, setMode] = useState<Mode>("signin");
-  const [accountType, setAccountType] = useState<"attendee" | "organizer">("attendee");
+  const [mode, setMode] = useState<Mode>(params.get("mode") === "signup" ? "signup" : "signin");
+  const [accountType, setAccountType] = useState<"attendee" | "organizer" | "merchant">(params.get("merchant") === "1" ? "merchant" : "attendee");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -38,9 +39,9 @@ const Auth = () => {
 
   useEffect(() => {
     if (isAuthenticated) {
-      navigate(isOrganizer ? "/organizer-dashboard" : "/events", { replace: true });
+      navigate(accountType === "merchant" ? "/merchants" : isOrganizer ? "/organizer-dashboard" : "/events", { replace: true });
     }
-  }, [isAuthenticated, isOrganizer, navigate]);
+  }, [isAuthenticated, isOrganizer, navigate, accountType]);
 
   const handleSignIn = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault();
@@ -60,7 +61,7 @@ const Auth = () => {
       toast({ title: "Sign in failed", description: friendly, variant: "destructive" });
       return;
     }
-    toast({ title: `Welcome back!`, description: accountType === "organizer" ? "Signed in as Organizer." : "Signed in as Attendee." });
+    toast({ title: `Welcome back!`, description: accountType === "organizer" ? "Signed in as Organizer." : accountType === "merchant" ? "Opening your merchant workspace." : "Signed in as Attendee." });
   };
 
   const handleSignUp = async (e: React.FormEvent): Promise<void> => {
@@ -120,6 +121,7 @@ const Auth = () => {
   };
 
   const isOrg = accountType === "organizer";
+  const isMerchant = accountType === "merchant";
 
   return (
     <div className="min-h-screen bg-background">
@@ -133,7 +135,7 @@ const Auth = () => {
           </div>
 
           {confirmationSent ? (
-            <ConfirmationNotice email={email} onBack={() => { setConfirmationSent(false); setMode("signin"); }} />
+            <ConfirmationNotice merchant={isMerchant} email={email} onBack={() => { setConfirmationSent(false); setMode("signin"); }} />
           ) : mode === "forgot" ? (
             <Card className="border-border/60 shadow-xl">
               <CardHeader>
@@ -171,14 +173,14 @@ const Auth = () => {
             <Card className="border-border/60 shadow-xl">
               <CardHeader className="text-center">
                 <CardTitle className="text-2xl font-bold">
-                  {mode === "signin" ? "Welcome back" : isOrg ? "Create organizer account" : "Create your account"}
+                  {mode === "signin" ? "Welcome back" : isOrg ? "Create organizer account" : isMerchant ? "Register as a merchant" : "Create your account"}
                 </CardTitle>
                 <CardDescription>
                   {mode === "signin"
-                    ? "Sign in to buy tickets, resell safely, or run events."
+                    ? "Sign in to buy tickets, run events, or manage your business."
                     : isOrg
                       ? "Run events, sell tickets, get verified, and withdraw via Paynow."
-                      : "Buy tickets, manage resales, and never miss a drop."}
+                      : isMerchant ? "Create a Tick3t account, verify your email, then register your business." : "Buy tickets, manage resales, and never miss a drop."}
                 </CardDescription>
               </CardHeader>
 
@@ -215,7 +217,7 @@ const Auth = () => {
                     <form onSubmit={handleSignIn} className="space-y-4">
                       <div className="space-y-2">
                         <Label className="text-xs uppercase tracking-wider text-muted-foreground">Sign in as</Label>
-                        <div className="grid grid-cols-2 gap-2 rounded-xl bg-muted p-1">
+                        <div className="grid grid-cols-3 gap-2 rounded-xl bg-muted p-1">
                           <button
                             type="button"
                             onClick={() => setAccountType("attendee")}
@@ -230,6 +232,7 @@ const Auth = () => {
                           >
                             Organizer
                           </button>
+                          <button type="button" aria-pressed={isMerchant} onClick={() => setAccountType("merchant")} className={`rounded-lg px-2 py-2 text-sm font-medium ${isMerchant ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"}`}>Merchant</button>
                         </div>
                       </div>
                       <div className="space-y-2">
@@ -246,12 +249,12 @@ const Auth = () => {
                         </button>
                       </div>
                       <Button type="submit" className="h-11 w-full" disabled={loading}>
-                        {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : accountType === "organizer" ? "Sign in as Organizer" : "Sign in as Attendee"}
+                        {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : accountType === "organizer" ? "Sign in as Organizer" : isMerchant ? "Sign in as Merchant" : "Sign in as Attendee"}
                       </Button>
                     </form>
                 ) : (
                   <div className="space-y-4">
-                    <div className="grid grid-cols-2 gap-2 rounded-xl bg-muted p-1">
+                    <div className="grid grid-cols-3 gap-2 rounded-xl bg-muted p-1">
                       <button
                         type="button"
                         onClick={() => setAccountType("attendee")}
@@ -266,6 +269,7 @@ const Auth = () => {
                       >
                         I'm an Organizer
                       </button>
+                      <button type="button" aria-pressed={isMerchant} onClick={() => setAccountType("merchant")} className={`rounded-lg px-2 py-2 text-sm font-medium ${isMerchant ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"}`}>Merchant</button>
                     </div>
 
                     <form onSubmit={handleSignUp} className="space-y-4">
@@ -294,7 +298,7 @@ const Auth = () => {
                         </button>
                       </div>
                       <Button type="submit" className="h-11 w-full" disabled={loading}>
-                        {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : isOrg ? "Create organizer account" : "Create account"}
+                        {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : isOrg ? "Create organizer account" : isMerchant ? "Create merchant account" : "Create account"}
                       </Button>
                       <p className="text-center text-xs text-muted-foreground">
                         By continuing you agree to the Terms and Privacy Policy.
@@ -312,7 +316,7 @@ const Auth = () => {
   );
 };
 
-const ConfirmationNotice = ({ email, onBack }: { email: string; onBack: () => void }) => (
+const ConfirmationNotice = ({ email, onBack, merchant }: { email: string; onBack: () => void; merchant: boolean }) => (
   <Card className="border-border/60 shadow-xl">
     <CardHeader className="text-center">
       <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-full bg-primary/10">
@@ -320,7 +324,7 @@ const ConfirmationNotice = ({ email, onBack }: { email: string; onBack: () => vo
       </div>
       <CardTitle>Confirm your email</CardTitle>
       <CardDescription>
-        We sent a confirmation link to <span className="font-medium">{email}</span>. Click the link to activate your account.
+        We sent a confirmation link to <span className="font-medium">{email}</span>. Click the link to activate your account. {merchant && "Then sign in as Merchant to register your business."}
       </CardDescription>
     </CardHeader>
     <CardContent>
