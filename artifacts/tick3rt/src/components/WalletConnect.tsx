@@ -1,10 +1,11 @@
+import { GiftPass as Gift } from "./Tick3tIcons";
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Wallet, Smartphone, Globe, Mail, Shield, Gift } from "lucide-react";
+import { Wallet, Smartphone, Globe, Mail, Shield } from "lucide-react";
 
 interface WalletConnectProps {
   onWalletConnected?: (walletAddress: string, walletType: string) => void;
