@@ -1,3 +1,4 @@
+import { TicketDesignTool as Wand2, TicketPattern as Sparkles } from "./Tick3tIcons";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -5,10 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import {
-  Palette, LayoutTemplate, ImagePlus, ChevronDown, ChevronUp,
-  Check, X, Upload, Wand2, Layers, Sparkles, Plus, Trash2,
-} from "lucide-react";
+import { Palette, LayoutTemplate, ImagePlus, ChevronDown, ChevronUp, Check, X, Upload, Layers, Plus, Trash2 } from "lucide-react";
 import TicketTemplateGallery, { EventTemplate, TICKET_TEMPLATES } from "./TicketTemplateGallery";
 import TicketLivePreview, { TemplateObjectId } from "./TicketLivePreview";
 import { CUSTOM_LAYOUTS, getCustomPreview } from "./CustomTicketPreview";
