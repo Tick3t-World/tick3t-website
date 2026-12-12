@@ -1,8 +1,7 @@
 import type { TicketFeaturesConfig } from "@/components/TicketFeatures";
+import { api } from "@/contexts/AuthContext";
 import {
   createEvent,
-  getEvent,
-  getEvents,
   type PublishedEvent,
   type PublishedEventInput,
 } from "@workspace/api-client-react";
@@ -19,6 +18,59 @@ export type PublishedEventRecord = Omit<PublishedEvent, "ticketTiers"> & {
   resaleAvailable?: number;
   resaleFromPrice?: number;
 };
+
+type CentralEvent = Omit<PublishedEventRecord, "ticketTiers" | "organizer" | "category" | "location" | "image" | "fullAddress" | "description" | "currency"> & {
+  startsAt: string;
+  organizer: string | null;
+  category: string | null;
+  location: string | null;
+  image: string | null;
+  fullAddress: string | null;
+  description: string | null;
+  ticketTiers: Array<{
+    id: string;
+    name: string;
+    description?: string | null;
+    price: string | number;
+    currency: string;
+    totalSupply: number;
+    remainingSupply: number;
+  }>;
+};
+const categoryLabels: Record<string, string> = {
+  music: "Music Festival",
+  arts: "Art & Culture",
+  tech: "Tech & Networking",
+  sports: "Sports",
+  food: "Food & Drink",
+  business: "Business",
+  education: "Education",
+  charity: "Charity",
+  other: "Other",
+};
+const defaultImage = "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=1200&h=600&fit=crop";
+
+function normalizeEvent(event: PublishedEventRecord | CentralEvent): PublishedEventRecord {
+  if (!("startsAt" in event)) return event;
+  return {
+    ...event,
+    organizer: event.organizer ?? "",
+    category: categoryLabels[event.category ?? "other"] ?? event.category ?? "Other",
+    location: event.location ?? "",
+    fullAddress: event.fullAddress ?? "",
+    description: event.description ?? "",
+    image: event.image ?? defaultImage,
+    currency: event.ticketTiers[0]?.currency ?? "USD",
+    ticketTiers: event.ticketTiers.map(tier => ({
+      id: tier.id,
+      name: tier.name,
+      description: tier.description ?? "",
+      price: Number(tier.price),
+      quantity: tier.totalSupply,
+      available: tier.remainingSupply,
+    })),
+  };
+}
 
 export interface PublishableEventData {
   title: string;
@@ -88,8 +140,7 @@ export async function publishEvent(
     location: eventData.location.trim() || "Location to be announced",
     fullAddress: eventData.location.trim() || "Location to be announced",
     description: eventData.description.trim() || "More event details are coming soon.",
-    image: eventData.ticketDesign?.backgroundImage
-      || "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=1200&h=600&fit=crop",
+    image: eventData.ticketDesign?.backgroundImage || defaultImage,
     category: eventData.category || "Event",
     total,
     tags: [],
@@ -103,15 +154,25 @@ export async function publishEvent(
   return createEvent(input);
 }
 
-export function getPublishedEvents(): Promise<PublishedEventRecord[]> {
-  return getEvents();
+export async function getPublishedEvents(): Promise<PublishedEventRecord[]> {
+  const events: PublishedEventRecord[] = [];
+  for (let page = 1; ; page++) {
+    const response = await api<PublishedEventRecord[] | {
+      events: CentralEvent[];
+      pagination: { totalPages: number };
+    }>(`/events?limit=100&page=${page}`);
+    if (Array.isArray(response)) return response;
+    events.push(...response.events.map(normalizeEvent));
+    if (page >= response.pagination.totalPages) return events;
+  }
 }
 
 export async function getPublishedEvent(
   eventId: string,
 ): Promise<PublishedEventRecord | null> {
   try {
-    return await getEvent(eventId);
+    const event = await api<PublishedEventRecord | CentralEvent>("/events/" + encodeURIComponent(eventId));
+    return normalizeEvent(event);
   } catch {
     return null;
   }
