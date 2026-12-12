@@ -39,9 +39,10 @@ const Auth = () => {
 
   useEffect(() => {
     if (isAuthenticated) {
-      navigate(accountType === "merchant" ? "/merchants" : isOrganizer ? "/organizer-dashboard" : "/events", { replace: true });
+      const destination = params.get("verify") === "1" ? "/verify-email" : accountType === "merchant" ? "/merchants" : isOrganizer ? "/organizer-dashboard" : "/events";
+      navigate(destination, { replace: true });
     }
-  }, [isAuthenticated, isOrganizer, navigate, accountType]);
+  }, [isAuthenticated, isOrganizer, navigate, accountType, params]);
 
   const handleSignIn = async (e: React.FormEvent): Promise<void> => {
     e.preventDefault();
@@ -99,7 +100,7 @@ const Auth = () => {
       setConfirmationSent(true);
       return;
     }
-    toast({ title: "Account created", description: "Welcome to Tick3t!" });
+    toast({ title: "Account created", description: "Check your inbox for a link to verify your email." });
   };
 
   const handleOAuth = async (provider: "google" | "apple") => {
@@ -185,6 +186,13 @@ const Auth = () => {
               </CardHeader>
 
               <CardContent className="space-y-5">
+                {params.has("oauth") && (
+                  <p role="alert" className="text-sm text-muted-foreground">
+                    {params.get("oauth") === "unavailable"
+                      ? "Google sign-in is currently unavailable. You can sign in with email."
+                      : "Google sign-in was interrupted. Try again or sign in with email."}
+                  </p>
+                )}
                 <div className="grid grid-cols-2 gap-2 rounded-xl bg-muted p-1">
                   {(["google", "apple"] as const).map((p) => (
                     <Button

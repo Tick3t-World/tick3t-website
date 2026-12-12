@@ -2,6 +2,7 @@ import express, { type Express } from "express";
 import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
+import { centralApiProxy } from "./lib/centralApiProxy";
 
 const app: Express = express();
 
@@ -24,6 +25,7 @@ app.use(
     },
   }),
 );
+app.use("/api", centralApiProxy);
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
