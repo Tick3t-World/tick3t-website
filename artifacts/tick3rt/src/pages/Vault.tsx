@@ -1,6 +1,7 @@
 import { GiftPass as Gift } from "../components/Tick3tIcons";
 import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import GiftCards from "./GiftCards";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Card, CardContent } from "@/components/ui/card";
@@ -27,6 +28,8 @@ const CATEGORY_META: Record<VaultCategory, { label: string; short: string; icon:
 
 const Vault = () => {
   const { isOrganizer } = useAuth();
+  const [params,setParams]=useSearchParams();
+  const giftsOpen=params.get("section")==="gifts";
   const { toast } = useToast();
 
   const [qrCodes, setQrCodes] = useState<Record<string, string>>({});
@@ -73,13 +76,6 @@ const Vault = () => {
       bgGradient: "from-emerald-500 to-teal-600", organizer: "Tick3t Academy",
       ticketNumber: "CRED-00021", sortDate: "2024-11-20T00:00:00", category: "course",
       subtitle: "12 modules · 40 hrs",
-    },
-    {
-      id: "g1", title: "Tick3t Gift Card", date: "No expiry", time: "Balance available",
-      location: "Redeemable on any event", tier: "$50", status: "valid", price: 50,
-      bgGradient: "from-rose-500 to-red-600", organizer: "Tick3t",
-      ticketNumber: "GC-9F2A-7K", sortDate: "2024-12-01T00:00:00", category: "giftcard",
-      meta: "Balance: $42.50",
     },
     {
       id: "b1", title: "HIFA 2024 Attendee", date: "Awarded May 2024", time: "Lifetime",
@@ -162,12 +158,15 @@ const Vault = () => {
       }
     });
 
+  if (giftsOpen) {
+    return <div className="min-h-screen bg-background"><Header/><main className="container mx-auto px-4 sm:px-6 py-6 space-y-6"><div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-bold">Vault · My gifts</h1><p className="text-sm text-muted-foreground">Your gift cards, vouchers and gift activity.</p></div><Button variant="outline" onClick={()=>setParams({})}>Back to Vault</Button><Button asChild variant="outline"><Link to="/marketplace/gift-cards-vouchers">Explore gifts</Link></Button></div><GiftCards embeddedWallet/></main><Footer/></div>;
+  }
   if (isOrganizer) {
     return (
       <div className="min-h-screen bg-background">
         <Header />
         <main className="container mx-auto px-4 sm:px-6 lg:px-8 py-6">
-          <OrganizerVault />
+          <Button asChild variant="outline" className="mb-4"><Link to="/vault?section=gifts">My gifts</Link></Button><OrganizerVault />
         </main>
         <Footer />
       </div>
@@ -210,6 +209,7 @@ const Vault = () => {
           </div>
         </div>
 
+        <Button asChild variant="outline" className="mb-4"><Link to="/vault?section=gifts"><Gift className="mr-2 h-4 w-4"/>My gifts</Link></Button>
         <Tabs defaultValue="tickets" className="space-y-6">
           <TabsList className="grid w-full grid-cols-2 h-10">
             <TabsTrigger value="tickets" className="gap-1.5">
@@ -224,7 +224,7 @@ const Vault = () => {
               search={vaultSearch}
               onSearchChange={setVaultSearch}
               category={vaultCategory}
-              onCategoryChange={setVaultCategory}
+              onCategoryChange={(category)=>category==="giftcard"?setParams({section:"gifts"}):setVaultCategory(category)}
               status={vaultStatus}
               onStatusChange={setVaultStatus}
               sort={vaultSort}
