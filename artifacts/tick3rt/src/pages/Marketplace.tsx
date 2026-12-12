@@ -1,8 +1,9 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import SmileResaleCheckout from "@/components/SmileResaleCheckout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -15,7 +16,7 @@ type Listing = {
   id: string; eventId: string; eventTitle: string; eventDate: string; eventTime: string;
   eventLocation: string; eventCity: string | null; eventCategory: string; eventImage: string | null;
   tierName: string | null; resalePrice: number; seller: string | null; sellerId: string;
-  sellerVerified: boolean; currency: string;
+  sellerVerified: boolean; currency: string; sandboxResaleEligible?: boolean;
 };
 
 const money = (amount: number, currency: string) =>
@@ -39,11 +40,24 @@ export default function Marketplace() {
   const [location, setLocation] = useState("");
   const [category, setCategory] = useState("");
   const [layout, setLayout] = useState("grid");
+  const [buyTarget, setBuyTarget] = useState<Listing>();
   const [offer, setOffer] = useState<Listing>();
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const { data, isPending, isError, refetch } = useQuery({ queryKey: ["ticket-marketplace"], queryFn: getListings });
+  const { data: availability } = useQuery({
+    queryKey: ["smilepay-availability"], queryFn: () => api<{ sandbox: boolean }>("/payments/smilepay/availability"),
+    staleTime: 60000,
+  });
+  const refreshListings = useCallback(() => void refetch(), [refetch]);
+  const sandboxPanel = useRef<HTMLDivElement>(null);
+
+  function selectForPurchase(row: Listing) {
+    setBuyTarget(row);
+    sandboxPanel.current?.scrollIntoView({ block: "start" });
+  }
+
   const rows = useMemo(() => (data ?? []).filter(row => !event || row.eventId === event), [data, event]);
   const categories = [...new Set(rows.map(row => row.eventCategory).filter(Boolean))];
   const locations = [...new Set(rows.map(row => row.eventCity || row.eventLocation).filter(Boolean))];
@@ -76,6 +90,9 @@ export default function Marketplace() {
           <h1 className="text-3xl font-bold tracking-tight">Ticket marketplace</h1>
           <Button asChild variant="outline"><Link to="/marketplace/gift-cards-vouchers">Gift cards and vouchers</Link></Button>
         </div>
+        {user && availability?.sandbox && <div ref={sandboxPanel}>
+          <SmileResaleCheckout key={user.id} userId={user.id} selected={buyTarget} onChanged={refreshListings} />
+        </div>}
         <div className="flex flex-wrap items-center gap-3">
           <Input className="max-w-sm" type="search" aria-label="Search listings" placeholder="Search events, venues or sellers" value={search} onChange={e => setSearch(e.target.value)} />
           <select className="rounded-md border bg-background p-2 text-sm" aria-label="Category" value={category} onChange={e => setCategory(e.target.value)}>
@@ -103,7 +120,10 @@ export default function Marketplace() {
                 {user?.id === row.sellerId ? <Button asChild variant="outline"><Link to="/vault">Manage listing</Link></Button> : user ? (
                   <Button variant="outline" onClick={() => { setOffer(row); setAmount(""); setNote(""); }}>Make an offer</Button>
                 ) : <Button asChild variant="outline"><Link to="/auth">Sign in to make an offer</Link></Button>}
-                <p className="text-xs text-muted-foreground">Paid checkout is currently unavailable.</p>
+                {availability?.sandbox && row.sandboxResaleEligible && row.sellerId !== user?.id && (user
+                  ? <Button onClick={() => selectForPurchase(row)}>Buy in sandbox</Button>
+                  : <Button asChild><Link to="/auth">Sign in to buy</Link></Button>)}
+                {!availability?.sandbox && <p className="text-xs text-muted-foreground">Paid checkout is currently unavailable.</p>}
               </CardContent>
             </Card>
           ))}
