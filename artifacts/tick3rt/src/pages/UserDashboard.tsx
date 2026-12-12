@@ -9,110 +9,79 @@ import { Input } from "@/components/ui/input";
 import {
   Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
-import { useAuth } from "@/contexts/AuthContext";
+import { api, merchantArtworkUpload, useAuth } from "@/contexts/AuthContext";
 import { useFollow } from "@/contexts/FollowContext";
 import { useWaitlist } from "@/contexts/WaitlistContext";
 import { useToast } from "@/hooks/use-toast";
-import { MOCK_ORGANIZERS } from "@/data/mockOrganizers";
 import FollowButton from "@/components/FollowButton";
 import ProfileBanner from "@/components/profile/ProfileBanner";
-import {
-  loadProfileBanner,
-  loadSyncedProfileBanner,
-  PROFILE_BANNER_UPDATED_EVENT,
-  saveSyncedProfileBanner,
-} from "@/lib/profileBanners";
 import {
   Calendar, BadgeCheck, Users, ListOrdered, MapPin,
   ChevronRight, Ticket, Instagram, Twitter,
 } from "lucide-react";
 
-// ── Mock social friends (Party Animals) ──────────────────────────────────────
-const MOCK_FRIENDS = [
-  {
-    id: "f1", name: "Tanya M.", color: "#E1306C",
-    events: ["Bass Drop Festival 2024", "Afrobeats Night"],
-    socials: [{ platform: "instagram", handle: "tanyavibes" }],
-  },
-  {
-    id: "f2", name: "Kwame D.", color: "#6366F1",
-    events: ["Tech Innovation Summit 2024"],
-    socials: [{ platform: "twitter", handle: "kwame_dev" }],
-  },
-  {
-    id: "f3", name: "Sasha L.", color: "#10B981",
-    events: ["Jazz in the Park", "Afrobeats Night"],
-    socials: [],
-  },
-  {
-    id: "f4", name: "Rico T.", color: "#F59E0B",
-    events: ["Bass Drop Festival 2024"],
-    socials: [{ platform: "twitter", handle: "ricotunes" }],
-  },
-];
-
 const UserDashboard = () => {
   const { user } = useAuth();
-  const { following } = useFollow();
-  const { entries: waitlistEntries, leave: leaveWaitlist, position: wPosition, displayCount: wDisplayCount } = useWaitlist();
+  const { organizers } = useFollow();
+  const { entries: waitlistEntries, leave: leaveWaitlist } = useWaitlist();
   const { toast } = useToast();
 
   const [editing, setEditing] = useState(false);
   const [editName, setEditName] = useState(user?.name ?? "");
+  const [savedName, setSavedName] = useState<{ userId: string; name: string }>();
+  const [savingName, setSavingName] = useState(false);
   const [bannerUrl, setBannerUrl] = useState("");
-  const [expandedFriend, setExpandedFriend] = useState<string | null>(null);
   const [selectedOrganizerId, setSelectedOrganizerId] = useState<string | null>(null);
-  const selectedOrganizer = selectedOrganizerId ? MOCK_ORGANIZERS[selectedOrganizerId] : null;
+  const followedOrganizers = organizers.map(org => ({ ...org, name: org.name || "Organizer" }));
+  const selectedOrganizer = followedOrganizers.find(org => org.id === selectedOrganizerId);
 
-  const displayName = user?.name ?? "Guest";
+  const displayName = savedName && savedName.userId === user?.id ? savedName.name : user?.name ?? "Guest";
   const initials = displayName.split(" ").map((w: string) => w[0]).join("").toUpperCase().slice(0, 2);
-  const followedOrganizers = following
-    .map((orgId) => MOCK_ORGANIZERS[orgId])
-    .filter((org): org is (typeof MOCK_ORGANIZERS)[string] => Boolean(org));
-
   useEffect(() => {
-    const userId = user?.id;
-    if (!userId) {
-      setBannerUrl("");
-      return;
-    }
-
-    setBannerUrl(loadProfileBanner(userId));
-    let cancelled = false;
-    loadSyncedProfileBanner(userId).then((syncedBanner) => {
-      if (!cancelled) setBannerUrl(syncedBanner);
-    });
-
-    const onSameWindow = (event: Event) => {
-      const detail = (event as CustomEvent<{ userId: string; bannerUrl: string }>).detail;
-      if (detail?.userId === userId) setBannerUrl(detail.bannerUrl);
-    };
-    const onStorage = (event: StorageEvent) => {
-      if (event.key === `tick3t.profile-banner.${userId}`) {
-        setBannerUrl(loadProfileBanner(userId));
-      }
-    };
-
-    window.addEventListener(PROFILE_BANNER_UPDATED_EVENT, onSameWindow);
-    window.addEventListener("storage", onStorage);
-    return () => {
-      cancelled = true;
-      window.removeEventListener(PROFILE_BANNER_UPDATED_EVENT, onSameWindow);
-      window.removeEventListener("storage", onStorage);
-    };
+    setBannerUrl("");
+    if (!user) return;
+    let active = true;
+    api<{ profile?: { bannerUrl?: string | null } }>("/users/me").then(account => {
+      if (active) setBannerUrl(account.profile?.bannerUrl ?? "");
+    }).catch(() => {});
+    return () => { active = false; };
   }, [user?.id]);
 
-  const handleBannerChange = async (nextBannerUrl: string, file?: File) => {
-    const userId = user?.id ?? "";
-    if (!userId) return false;
-    setBannerUrl(nextBannerUrl);
-    const syncedBanner = await saveSyncedProfileBanner(
-      userId,
-      nextBannerUrl,
-      file,
-    );
-    setBannerUrl(syncedBanner);
-    return true;
+  const handleBannerChange = async (_nextBannerUrl: string, file?: File) => {
+    if (!user) return false;
+    try {
+      if (file) {
+        const { bannerUrl } = await merchantArtworkUpload<{ bannerUrl: string }>("/users/me/banner", file);
+        setBannerUrl(bannerUrl);
+      } else {
+        await api("/users/me", { bannerUrl: null }, "PATCH");
+        setBannerUrl("");
+      }
+      return true;
+    } catch {
+      toast({ title: "Could not save your profile banner", variant: "destructive" });
+      return false;
+    }
+  };
+
+  const editProfile = async () => {
+    if (!user) return;
+    if (!editing) {
+      setEditName(displayName);
+      setEditing(true);
+      return;
+    }
+    const displayNameInput = editName.trim();
+    setSavingName(true);
+    try {
+      const saved = await api<{ displayName: string }>("/users/me", { displayName: displayNameInput }, "PATCH");
+      setSavedName({ userId: user.id, name: saved.displayName });
+      setEditing(false);
+    } catch {
+      toast({ title: "Could not save your display name", variant: "destructive" });
+    } finally {
+      setSavingName(false);
+    }
   };
 
   return (
@@ -152,7 +121,7 @@ const UserDashboard = () => {
 
               <button
                 type="button"
-                onClick={() => setEditing(v => !v)}
+                disabled={savingName} onClick={() => void editProfile()}
                 className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
                   editing
                     ? "border-primary bg-primary text-primary-foreground"
@@ -184,7 +153,6 @@ const UserDashboard = () => {
                     <span className="inline-flex items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
                       🎟 Attendee
                     </span>
-                    <span className="text-[11px] text-muted-foreground">Member since 2024</span>
                   </div>
                 </>
               )}
@@ -268,27 +236,13 @@ const UserDashboard = () => {
                       {selectedOrganizer.verified && <BadgeCheck className="h-4 w-4 text-primary" />}
                     </DialogTitle>
                     <DialogDescription>
-                      {selectedOrganizer.category} organiser creating memorable live experiences.
+                      Organizer profile
                     </DialogDescription>
                   </DialogHeader>
                   <div className="mt-5 grid grid-cols-2 gap-3">
                     <div className="rounded-xl border border-border/60 bg-muted/30 p-3">
-                      <p className="text-xl font-bold">{selectedOrganizer.followerSeed.toLocaleString()}</p>
+                      <p className="text-xl font-bold">{selectedOrganizer.followerCount.toLocaleString()}</p>
                       <p className="text-xs text-muted-foreground">Followers</p>
-                    </div>
-                    <div className="rounded-xl border border-border/60 bg-muted/30 p-3">
-                      <p className="text-xl font-bold">3</p>
-                      <p className="text-xs text-muted-foreground">Upcoming events</p>
-                    </div>
-                  </div>
-                  <div className="mt-5">
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Next event</p>
-                    <div className="rounded-xl border border-border/60 p-4">
-                      <p className="font-semibold">{selectedOrganizer.category} Live 2026</p>
-                      <div className="mt-2 flex flex-wrap gap-3 text-xs text-muted-foreground">
-                        <span className="inline-flex items-center gap-1"><Calendar className="h-3 w-3" /> Sep 18, 2026</span>
-                        <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3" /> Harare</span>
-                      </div>
                     </div>
                   </div>
                 </div>
@@ -296,78 +250,6 @@ const UserDashboard = () => {
             )}
           </DialogContent>
         </Dialog>
-
-        {/* ── Party Animals ───────────────────────────────────────────── */}
-        <div className="mb-8">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-sm font-semibold">Party Animals 🎉</h2>
-            <span className="text-xs text-muted-foreground">{MOCK_FRIENDS.length} friends</span>
-          </div>
-          <div className="space-y-2">
-            {MOCK_FRIENDS.map((friend) => {
-              const isExpanded = expandedFriend === friend.id;
-              const abbr = friend.name.split(" ").map(w => w[0]).join("").toUpperCase();
-              return (
-                <div key={friend.id} className="rounded-xl border border-border/60 overflow-hidden">
-                  <button
-                    className="w-full flex items-center gap-3 p-3 hover:bg-muted/40 transition-colors"
-                    onClick={() => setExpandedFriend(isExpanded ? null : friend.id)}
-                  >
-                    <div
-                      className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 font-black text-sm"
-                      style={{ backgroundColor: friend.color + "22", color: friend.color, border: `2px solid ${friend.color}55` }}
-                    >
-                      {abbr}
-                    </div>
-                    <div className="flex-1 text-left min-w-0">
-                      <p className="text-sm font-semibold">{friend.name}</p>
-                      <p className="text-xs text-muted-foreground truncate">
-                        {friend.events.length} event{friend.events.length !== 1 ? "s" : ""}
-                        {friend.socials.length > 0 && ` · @${friend.socials[0].handle}`}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {friend.events.map((_, i) => (
-                        <span key={i} className="h-2 w-2 rounded-full" style={{ backgroundColor: friend.color }} />
-                      ))}
-                      <ChevronRight className={`h-4 w-4 text-muted-foreground/40 transition-transform ${isExpanded ? "rotate-90" : ""}`} />
-                    </div>
-                  </button>
-
-                  {isExpanded && (
-                    <div className="px-3 pb-3 space-y-1.5 border-t border-border/60 pt-2.5">
-                      {friend.events.map((ev, i) => (
-                        <div key={i} className="flex items-center gap-2 rounded-lg border border-border/50 bg-muted/30 px-3 py-2 text-xs">
-                          <Ticket className="h-3 w-3 shrink-0" style={{ color: friend.color }} />
-                          <span className="flex-1 font-medium truncate">{ev}</span>
-                          <ChevronRight className="h-3 w-3 text-muted-foreground/40" />
-                        </div>
-                      ))}
-                      {friend.socials.length > 0 && (
-                        <div className="flex items-center gap-2 pt-1">
-                          {friend.socials.map(s => (
-                            <span
-                              key={s.platform}
-                              className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold border"
-                              style={{
-                                backgroundColor: s.platform === "instagram" ? "#E1306C18" : "#1A8CD818",
-                                borderColor: s.platform === "instagram" ? "#E1306C44" : "#1A8CD844",
-                                color: s.platform === "instagram" ? "#E1306C" : "#1A8CD8",
-                              }}
-                            >
-                              {s.platform === "instagram" ? <Instagram className="h-2.5 w-2.5" /> : <Twitter className="h-2.5 w-2.5" />}
-                              @{s.handle}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
 
         {/* ── Waitlist ───────────────────────────────────────────────── */}
         <div className="mb-8">
@@ -422,15 +304,16 @@ const UserDashboard = () => {
                             <p className="text-xs text-muted-foreground mt-0.5">{entry.eventDate} · {entry.eventLocation}</p>
                           </div>
                           <Badge className="shrink-0 bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400 border-0 text-[10px]">
-                            #{wPosition(eventId)}
+                            #{entry.position}
                           </Badge>
                         </div>
                         <div className="mt-2 flex items-center justify-between">
-                          <p className="text-xs text-muted-foreground">{wDisplayCount(eventId).toLocaleString()} waiting</p>
+
                           <button
                             onClick={() => {
-                              leaveWaitlist(eventId);
-                              toast({ title: "Left waitlist", description: `Removed from ${entry.eventTitle} waitlist.` });
+                              void leaveWaitlist(eventId).then(() => {
+                                toast({ title: "Left waitlist" });
+                              }).catch(() => toast({ title: "Could not leave waitlist", variant: "destructive" }));
                             }}
                             className="text-xs text-destructive underline underline-offset-2 hover:opacity-80 transition-opacity"
                           >
@@ -442,9 +325,7 @@ const UserDashboard = () => {
                   </CardContent>
                 </Card>
               ))}
-              <p className="text-xs text-muted-foreground text-center pt-1">
-                You'll be notified as soon as a ticket becomes available.
-              </p>
+
             </div>
           )}
         </div>

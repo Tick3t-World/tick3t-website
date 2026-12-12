@@ -1,6 +1,6 @@
 import { LiveCelebration as PartyPopper } from "../components/Tick3tIcons";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import Header from "@/components/Header";
 import GiftCheckoutPreview from "@/components/GiftCheckoutPreview";
@@ -14,134 +14,84 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Calendar, MapPin, Users, Clock, Heart, Minus, Plus, ChevronLeft, Shield, Ticket, MessageCircle, CheckCircle, ShoppingBag, Share2, ListOrdered } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useNavigate } from "react-router-dom";
-import { useAuth } from "@/contexts/AuthContext";
+import { api, useAuth } from "@/contexts/AuthContext";
 import { useWaitlist } from "@/contexts/WaitlistContext";
-import { getPurchasedTicketStatus, recordTicketPurchase } from "@/lib/ticketPurchases";
+import { claimFreeTickets, getPurchasedTicketStatus } from "@/lib/ticketPurchases";
 import { getPublishedEvent, type PublishedEventRecord } from "@/lib/publishedEvents";
 
-/* ------------------------------------------------------------------ */
-/*  Mock events — keyed by id so we can demo sold-out (id=2) vs not   */
-/* ------------------------------------------------------------------ */
-const MOCK_EVENTS: Record<string, {
-  id: string; title: string; date: string; time: string; location: string;
-  fullAddress: string; description: string; image: string; attendees: number;
-  category: string; available: number; total: number; organizer: string;
-  organizerId: string; isVerifiedOrganizer: boolean; tags: string[]; amenities: string[];
-  resaleAvailable?: number; resaleFromPrice?: number;
-  purchaseLimitPerAccount?: number;
-  price?: number;
-  currency?: string;
-  ticketTiers?: PublishedEventRecord["ticketTiers"];
-}> = {
-  "1": {
-    id: "1",
-    title: "Bass Drop Festival 2024",
-    date: "March 15, 2024",
-    time: "9:00 PM",
-    location: "Miami Beach Arena",
-    fullAddress: "1901 Biscayne Blvd, Miami, FL 33132",
-    description: "Get ready for the ultimate electronic music experience! Bass Drop Festival brings together the hottest DJs and producers for a night of non-stop dancing under the Miami stars.\n\nFeaturing Skrillex, Diplo, Marshmello and many more. This isn't just a concert — it's a full sensory experience with cutting-edge visuals, interactive art installations, and the best sound system on the East Coast.",
-    image: "https://images.unsplash.com/photo-1470813740244-df37b8c1edcb?w=1200&h=600&fit=crop",
-    attendees: 2500,
-    category: "Music Festival",
-    available: 150,
-    total: 500,
-    organizer: "Bass Events Miami",
-    organizerId: "org-bass",
-    isVerifiedOrganizer: true,
-    tags: ["Electronic", "Dance", "Festival", "Miami"],
-    amenities: ["Food Trucks", "Premium Bar", "Valet Parking", "Free WiFi", "24/7 Security"],
-    resaleAvailable: 7,
-    resaleFromPrice: 110,
-    purchaseLimitPerAccount: 4,
-  },
-  "2": {
-    id: "2",
-    title: "Digital Art Rave",
-    date: "March 22, 2024",
-    time: "10:00 PM",
-    location: "Brooklyn Warehouse, NYC",
-    fullAddress: "56 Water St, Brooklyn, NY 11201",
-    description: "An immersive night where digital art meets electronic music. Stunning projection mapping, generative visuals, and underground DJs create a one-of-a-kind sensory experience.\n\nFully sold out — but don't miss your chance. Join the waitlist and be first in line when a ticket drops.",
-    image: "https://images.unsplash.com/photo-1500673922987-e212871fec22?w=1200&h=600&fit=crop",
-    attendees: 800,
-    category: "Art & Culture",
-    available: 0,
-    total: 200,
-    organizer: "Digital Art Collective",
-    organizerId: "org-digitalart",
-    isVerifiedOrganizer: false,
-    tags: ["Art", "Electronic", "Immersive", "NYC"],
-    amenities: ["Projection Mapping", "Open Bar", "Gallery Installations", "Live Art"],
-    resaleAvailable: 0,
-    resaleFromPrice: 0,
-  },
-  "3": {
-    id: "3",
-    title: "Tech Innovation Summit",
-    date: "March 28, 2024",
-    time: "9:00 AM",
-    location: "Silicon Valley Convention Center",
-    fullAddress: "5001 Great America Pkwy, Santa Clara, CA 95054",
-    description: "Meet the founders, engineers, and investors shaping the next generation of technology. This full-day summit features practical talks, product demos, and focused networking sessions.",
-    image: "https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=1200&h=600&fit=crop",
-    attendees: 1200,
-    category: "Tech & Networking",
-    available: 300,
-    total: 400,
-    organizer: "Tech Events Network",
-    organizerId: "org-techevents",
-    isVerifiedOrganizer: true,
-    tags: ["Technology", "Startups", "Networking", "Innovation"],
-    amenities: ["Coffee & Lunch", "Founder Lounge", "Fast WiFi", "Demo Hall"],
-  },
-};
-
-const DEFAULT_EVENT = MOCK_EVENTS["1"];
-
-const EventDetail = () => {
+export default function EventDetail() {
   const { id } = useParams();
+  const [event, setEvent] = useState<PublishedEventRecord | null>(null);
+  const [status, setStatus] = useState<"loading" | "missing" | "error">("loading");
+  useEffect(() => {
+    let active = true;
+    setStatus("loading");
+    if (id) getPublishedEvent(id).then(value => {
+      if (!active) return;
+      setEvent(value);
+      if (!value) setStatus("missing");
+    }).catch(() => { if (active) setStatus("error"); });
+    return () => { active = false; };
+  }, [id]);
+  if (event?.id === id && event) return <EventDetails key={event.id} publishedEvent={event} />;
+  return <><Header /><main className="container py-16" aria-live="polite">
+    <p>{status === "error" ? "This event could not be loaded." : status === "missing" || !id ? "Event not found." : "Loading event…"}</p>
+    <Link to="/events">Browse events</Link>
+  </main><Footer /></>;
+}
+
+const EventDetails = ({ publishedEvent }: { publishedEvent: PublishedEventRecord }) => {
   const { toast } = useToast();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { isOnWaitlist, join, leave, position, displayCount } = useWaitlist();
-
-  const [publishedEvent, setPublishedEvent] = useState<PublishedEventRecord | null>(null);
+  const { entries, join, leave } = useWaitlist();
+  const id = publishedEvent.id;
+  const [serverEvent, setPublishedEvent] = useState(publishedEvent);
   const [serverAvailable, setServerAvailable] = useState<number | null>(null);
-  const fallbackEvent = MOCK_EVENTS[id ?? ""] ?? DEFAULT_EVENT;
-  const event = {
-    ...(publishedEvent ?? fallbackEvent),
-    ...(serverAvailable === null ? {} : { available: serverAvailable }),
-  };
+  const event = { ...serverEvent, available: serverAvailable ?? serverEvent.available };
+  const waitlistEntry = entries[id];
+  const [waitlistCount, setWaitlistCount] = useState(event.waitlistCount ?? 0);
+  const [waitlistBusy, setWaitlistBusy] = useState(false);
   const resaleAvailable = event.resaleAvailable ?? 0;
   const resaleFromPrice = event.resaleFromPrice ?? 0;
 
   const [quantity, setQuantity] = useState(1);
   const [selectedTier, setSelectedTier] = useState("general");
   const [liked, setLiked] = useState(false);
+  useEffect(() => {
+    setLiked(false);
+    if (!user) return;
+    let active = true;
+    api<string[]>("/users/me/saved-events").then(ids => {
+      if (active) setLiked(ids.includes(id));
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [user?.id, id]);
+
+  const toggleSaved = async () => {
+    if (!user) { navigate("/auth"); return; }
+    try {
+      await api(`/users/me/saved-events/${encodeURIComponent(id)}`, undefined, liked ? "DELETE" : "PUT");
+      setLiked(!liked);
+    } catch {
+      toast({ title: "Could not update saved events", variant: "destructive" });
+    }
+  };
   const [isAttending, setIsAttending] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [purchasedQuantity, setPurchasedQuantity] = useState(0);
   const [lastPurchaseQuantity, setLastPurchaseQuantity] = useState(0);
   const [isBuying, setIsBuying] = useState(false);
+  const claimKey = useRef<{ request: string; key: string } | undefined>(undefined);
 
-  const basePrice = event.price ?? 89;
-  const tiers = event.ticketTiers?.length
-    ? event.ticketTiers.map((tier) => ({
-        id: tier.id,
-        name: tier.name,
-        price: tier.price,
-        perks: tier.description ? [tier.description] : [],
-        available: tier.available,
-      }))
-    : [{
-        id: "general",
-        name: "General Admission",
-        price: basePrice,
-        perks: ["Event access"],
-        available: event.available,
-      }];
-  const selectedTierData = tiers.find((tier) => tier.id === selectedTier) ?? tiers[0];
+  const tiers = (event.ticketTiers ?? []).map(tier => ({
+    id: tier.id,
+    name: tier.name,
+    price: tier.price,
+    perks: tier.description ? [tier.description] : [],
+    available: tier.available,
+  }));
+  const selectedTierData = tiers.find(tier => tier.id === selectedTier) ?? tiers[0];
 
   const accountLimit = Number.isInteger(event.purchaseLimitPerAccount) && event.purchaseLimitPerAccount! > 0
     ? event.purchaseLimitPerAccount!
@@ -155,22 +105,6 @@ const EventDetail = () => {
     remainingAccountAllowance ?? 10,
   );
   const hasReachedAccountLimit = remainingAccountAllowance === 0;
-
-  useEffect(() => {
-    let active = true;
-    setPublishedEvent(null);
-    setServerAvailable(null);
-    if (id) {
-      void getPublishedEvent(id).then((serverEvent) => {
-        if (!active || !serverEvent) return;
-        setPublishedEvent(serverEvent);
-        setServerAvailable(serverEvent.available);
-      });
-    }
-    return () => {
-      active = false;
-    };
-  }, [id]);
 
   useEffect(() => {
     let active = true;
@@ -207,26 +141,30 @@ const EventDetail = () => {
     }
   }, [maxPurchaseQuantity, quantity]);
 
-  const handleJoinWaitlist = () => {
+  const handleJoinWaitlist = async () => {
     if (!user) {
-      toast({ title: "Sign in to join the waitlist", description: "Create a free account to save your spot." });
       navigate("/auth");
       return;
     }
-    const pos = join(event.id, {
-      eventTitle: event.title,
-      eventDate: event.date,
-      eventLocation: event.location,
-      eventImage: event.image,
-    });
-    toast({
-      title: `You're #${pos} on the waitlist! 🎟️`,
-      description: "We'll let you know the moment a ticket opens up.",
-    });
+    setWaitlistBusy(true);
+    try {
+      if (waitlistEntry) {
+        await leave(id);
+        setWaitlistCount(count => Math.max(0, count - 1));
+      } else {
+        const entry = await join(id);
+        setWaitlistCount(count => Math.max(entry.position, count + 1));
+        toast({ title: `You joined the waitlist at position ${entry.position}` });
+      }
+    } catch (error) {
+      toast({ variant: "destructive", title: "Could not update your waitlist", description: error instanceof Error ? error.message : undefined });
+    } finally {
+      setWaitlistBusy(false);
+    }
   };
 
-  const totalPrice = selectedTierData.price * quantity;
-  const soldPercent = ((event.total - event.available) / event.total) * 100;
+  const totalPrice = (selectedTierData?.price ?? 0) * quantity;
+  const soldPercent = event.total > 0 ? ((event.total - event.available) / event.total) * 100 : 0;
 
   const whatsappShareUrl = `https://wa.me/?text=${encodeURIComponent(`🎉 Check out ${event.title} on ${event.date} at ${event.location}! Get tickets: ${window.location.href}`)}`;
 
@@ -253,14 +191,18 @@ const EventDetail = () => {
 
     setIsBuying(true);
     try {
-      const status = await recordTicketPurchase(
-        event.id,
-        quantity,
-        event.ticketTiers?.length ? selectedTierData.id : undefined,
-      );
+      if (!selectedTierData) return;
+      if (selectedTierData.price > 0) {
+        throw new Error("Paid checkout is currently unavailable for this event.");
+      }
+      const request = `${selectedTierData.id}:${quantity}`;
+      if (claimKey.current?.request !== request) claimKey.current = { request, key: crypto.randomUUID() };
+      await claimFreeTickets(id, selectedTierData.id, quantity, claimKey.current.key);
+      claimKey.current = undefined;
+      const status = await getPurchasedTicketStatus(id);
       setPurchasedQuantity(status.purchasedQuantity);
       setServerAvailable(status.available);
-      setPublishedEvent((current) => current?.ticketTiers
+      setPublishedEvent((current) => current.ticketTiers
         ? {
             ...current,
             available: status.available,
@@ -311,6 +253,8 @@ const EventDetail = () => {
       description: `${quantity}x ${selectedTierData.name} — $${totalPrice.toFixed(2)}`,
     });
   };
+
+  if (!selectedTierData) return <><Header /><main className="container py-16"><h1>{event.title}</h1><p>Ticket tiers are unavailable.</p><Link to="/events">Browse events</Link></main><Footer /></>;
 
   return (
     <div className="min-h-screen bg-background">
@@ -532,21 +476,20 @@ const EventDetail = () => {
                         onClick={() => navigate(`/marketplace?event=${event.id}`)}
                       >
                         <ShoppingBag className="h-4 w-4 mr-2" />
-                        Buy from Resale ({resaleAvailable} available)
+                        Browse Resale ({resaleAvailable} available)
                       </Button>
-                    ) : isOnWaitlist(event.id) ? (
+                    ) : waitlistEntry ? (
                       /* ── Already on waitlist — confirmation state ── */
                       <div className="rounded-xl border border-primary/25 bg-primary/5 p-4 space-y-2 text-center">
                         <CheckCircle className="h-6 w-6 text-primary mx-auto" />
                         <p className="font-semibold text-sm">
-                          You're #{position(event.id)} on the waitlist
+                          You're #{waitlistEntry.position} on the waitlist
                         </p>
                         <p className="text-xs text-muted-foreground leading-relaxed">
-                          Joining {displayCount(event.id).toLocaleString()} people waiting —
-                          we'll let you know the moment a ticket opens up.
+                          {waitlistCount.toLocaleString()} people on the waitlist.
                         </p>
                         <button
-                          onClick={() => leave(event.id)}
+                          disabled={waitlistBusy} onClick={() => void handleJoinWaitlist()}
                           className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground transition-colors"
                         >
                           Leave waitlist
@@ -556,10 +499,10 @@ const EventDetail = () => {
                       /* ── No resale, not on waitlist ── */
                       <Button
                         className="w-full h-12 text-base font-semibold gap-2 bg-amber-500 hover:bg-amber-600 text-white border-0"
-                        onClick={handleJoinWaitlist}
+                        disabled={waitlistBusy} onClick={() => void handleJoinWaitlist()}
                       >
                         <ListOrdered className="h-4 w-4" />
-                        Join {displayCount(event.id).toLocaleString()} others on the waitlist
+                        Join the waitlist{waitlistCount > 0 ? ` · ${waitlistCount.toLocaleString()} waiting` : ""}
                       </Button>
                     )
                   ) : (
@@ -587,12 +530,12 @@ const EventDetail = () => {
                   {/* Trust badge */}
                   <div className="flex items-center justify-center gap-2 py-2 px-3 rounded-lg bg-green-500/10 border border-green-500/20">
                     <Shield className="h-4 w-4 text-green-600" />
-                    <span className="text-xs text-green-700 dark:text-green-400 font-medium">Secure Payment via Paynow</span>
+                    <span className="text-xs text-green-700 dark:text-green-400 font-medium">Tick3t checkout</span>
                   </div>
 
                   {/* Actions row */}
                   <div className="flex gap-2">
-                    <Button variant="outline" className="flex-1" onClick={() => setLiked(!liked)}>
+                    <Button variant="outline" className="flex-1" onClick={() => void toggleSaved()}>
                       <Heart className={`h-4 w-4 mr-1 ${liked ? "fill-red-500 text-red-500" : ""}`} />
                       {liked ? "Saved" : "Save"}
                     </Button>
@@ -640,7 +583,7 @@ const EventDetail = () => {
 
                   <div className="flex items-center justify-center gap-1 text-xs text-muted-foreground">
                     <Shield className="h-3 w-3" />
-                    <span>Verified NFT ticket on TON blockchain</span>
+                    <span>Server-issued ticket for Vouch check-in</span>
                   </div>
                 </CardContent>
               </Card>
@@ -653,5 +596,3 @@ const EventDetail = () => {
     </div>
   );
 };
-
-export default EventDetail;

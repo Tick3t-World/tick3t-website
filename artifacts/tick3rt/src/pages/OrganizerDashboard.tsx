@@ -1,198 +1,199 @@
-import { DiscoveryPass as Lightbulb } from "../components/Tick3tIcons";
+import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useAuth } from "@/contexts/AuthContext";
-import { ExternalLink, ListOrdered, TrendingUp } from "lucide-react";
-import OrganizerProfileCard from "@/components/organizer/OrganizerProfileCard";
-import { useSearchParams } from "react-router-dom";
-import { useTheme } from "next-themes";
+import { api, useAuth } from "@/contexts/AuthContext";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import DraftEventBanner from "@/components/DraftEventBanner";
-import RecentEvents from "@/components/organizer/RecentEvents";
-import QuickAnalytics from "@/components/organizer/QuickAnalytics";
-import AnalyticsSummaryStats from "@/components/organizer/AnalyticsSummaryStats";
-import AudienceSnapshot from "@/components/organizer/AudienceSnapshot";
-import MobileAnalyticsDashboard from "@/components/organizer/MobileAnalyticsDashboard";
-import EventManagement from "@/components/organizer/EventManagement";
-import AttendeeManagement from "@/components/organizer/AttendeeManagement";
-import RevenuePayouts from "@/components/organizer/RevenuePayouts";
-import OrganizerSettings from "@/components/organizer/OrganizerSettings";
 import VoucherManagement from "@/components/organizer/VoucherManagement";
-import vouchLight from "@/assets/vouch_light.png";
-import vouchDark from "@/assets/vouch_dark.png";
 import { VOUCH_PLAY_STORE_URL } from "@/lib/vouch";
+import { loadOrganizerEvents } from "@/lib/organizerEvents";
+import { useToast } from "@/hooks/use-toast";
 
-const OrganizerDashboard = () => {
-  const { user } = useAuth();
-  const { theme } = useTheme();
-  const [searchParams] = useSearchParams();
-  // When arriving via a share deep-link (?tab=events&event=<id>), land on the right tab
-  const defaultTab = searchParams.get("tab") ?? "overview";
-
-  const stats = {
-    totalEvents: 15,
-    activeEvents: 3,
-    totalTicketsSold: 2847,
-    totalRevenue: 142350,
-    monthlyGrowth: 12.5,
-    totalFollowers: 1247,
-  };
-
-  const vouchLogo = theme === "dark" ? vouchDark : vouchLight;
-
-  return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 dark:from-slate-950 dark:via-slate-900 dark:to-slate-800">
-      <Header />
-      
-      <main className="container mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8">
-        <OrganizerProfileCard
-          name={user?.name || "Organiser"}
-          email={user?.email || ""}
-          userId={user?.id || ""}
-          stats={{
-            totalFollowers: stats.totalFollowers,
-            totalEvents: stats.totalEvents,
-            totalTicketsSold: stats.totalTicketsSold,
-          }}
-        />
-
-        <div className="mb-6 md:mb-8">
-          <DraftEventBanner />
-        </div>
-
-        <Tabs defaultValue={defaultTab} className="space-y-6">
-          <div className="overflow-x-auto -mx-4 px-4">
-            <TabsList className="inline-flex w-auto min-w-full sm:grid sm:grid-cols-7 text-xs">
-              <TabsTrigger value="overview">Overview</TabsTrigger>
-              <TabsTrigger value="events">Events</TabsTrigger>
-              <TabsTrigger value="attendees">Attendees</TabsTrigger>
-              <TabsTrigger value="revenue">Revenue</TabsTrigger>
-              <TabsTrigger value="analytics">Analytics</TabsTrigger>
-              <TabsTrigger value="vouchers">Vouchers</TabsTrigger>
-              <TabsTrigger value="settings">Settings</TabsTrigger>
-            </TabsList>
-          </div>
-
-          <TabsContent value="overview" className="space-y-6">
-            {/* Animated stat row + 30-day sparkline */}
-            <AnalyticsSummaryStats />
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <RecentEvents />
-              <QuickAnalytics />
-            </div>
-
-            {/* Vouch Scanner Integration Card */}
-            <Card className="border-border/50">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base flex items-center gap-2">
-                  Check-in Scanner
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="flex flex-col sm:flex-row items-center gap-4">
-                  <img src={vouchLogo} alt="Vouch" className="h-10 w-auto" />
-                  <div className="flex-1 text-center sm:text-left">
-                    <p className="text-sm font-medium">Powered by Vouch</p>
-                    <p className="text-xs text-muted-foreground">
-                      Use the Vouch app to scan and validate tickets at your events. Fast, reliable, and works offline.
-                    </p>
-                  </div>
-                  <Button asChild variant="outline" size="sm" className="shrink-0">
-                    <a
-                      href={VOUCH_PLAY_STORE_URL}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      aria-label="Get Vouch on Google Play"
-                    >
-                      <ExternalLink className="h-3 w-3 mr-1" />
-                      Get Vouch on Google Play
-                    </a>
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Waitlist Demand — social proof + nudge card */}
-            {(() => {
-              const waitlistEvents = [
-                { id: "w1", title: "Digital Art Rave", date: "Mar 22", count: 287, trend: "+34 this week" },
-                { id: "w2", title: "Bass Drop After-Party", date: "Apr 5", count: 64, trend: "+8 today" },
-              ];
-              return (
-                <Card className="border-amber-200/60 dark:border-amber-900/60 bg-amber-50/40 dark:bg-amber-950/20">
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-base flex items-center gap-2">
-                      <ListOrdered className="h-4 w-4 text-amber-500" />
-                      Waitlist Demand
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    {waitlistEvents.map((ev) => (
-                      <div key={ev.id} className="flex items-center justify-between gap-3 p-3 rounded-lg bg-background/70 border border-border/50">
-                        <div className="min-w-0">
-                          <p className="font-medium text-sm truncate">{ev.title}</p>
-                          <p className="text-xs text-muted-foreground">{ev.date}</p>
-                        </div>
-                        <div className="text-right shrink-0">
-                          <p className="font-bold text-sm text-amber-600 dark:text-amber-400">
-                            {ev.count.toLocaleString()} waiting
-                          </p>
-                          <p className="text-[10px] text-muted-foreground flex items-center gap-0.5 justify-end">
-                            <TrendingUp className="h-2.5 w-2.5 text-emerald-500" />{ev.trend}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                    <div className="flex items-start gap-2 pt-1 text-xs text-muted-foreground">
-                      <Lightbulb className="h-3.5 w-3.5 text-amber-500 shrink-0 mt-0.5" />
-                      <p>
-                        High demand detected — consider{" "}
-                        <button className="underline underline-offset-2 text-foreground hover:text-primary transition-colors font-medium">
-                          adding capacity
-                        </button>{" "}
-                        or scheduling a follow-up event.
-                      </p>
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })()}
-
-          </TabsContent>
-
-          <TabsContent value="events">
-            <EventManagement />
-          </TabsContent>
-
-          <TabsContent value="attendees">
-            <AttendeeManagement />
-          </TabsContent>
-
-
-          <TabsContent value="revenue">
-            <RevenuePayouts />
-          </TabsContent>
-
-          <TabsContent value="analytics" className="space-y-6">
-            <MobileAnalyticsDashboard />
-            {/* Audience snapshot — tier split donut + referral sources */}
-            <AudienceSnapshot />
-          </TabsContent>
-
-          <TabsContent value="vouchers"><VoucherManagement /></TabsContent>
-          <TabsContent value="settings">
-            <OrganizerSettings />
-          </TabsContent>
-        </Tabs>
-      </main>
-
-      <Footer />
-    </div>
-  );
+type Attendee = { id: string; ticketCode: string; status: string; owner?: { email: string; profile?: { displayName: string } }; ticketTier?: { name: string } };
+type EventReport = {
+  summary: { ticketsValidated: number; attendanceRate: string };
+  ticketsByTier: { tierId: string; tierName: string; totalSupply: number; remainingSupply: number }[];
+};
+type Revenue = {
+  balance: { earned: number; available: number; currency: string };
+  payouts: { id: string; amount: string; status: string; requestedAt: string }[];
 };
 
-export default OrganizerDashboard;
+export default function OrganizerDashboard() {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState(params.get("tab") || "overview");
+  const [eventId, setEventId] = useState(params.get("event") || "");
+  const [attendeePage, setAttendeePage] = useState(1);
+  const [saving, setSaving] = useState(false);
+  const queryClient = useQueryClient();
+  const key = ["organizer-events", user?.id];
+  const inventory = useQuery({ queryKey: key, queryFn: loadOrganizerEvents, enabled: !!user });
+  const events = inventory.data ?? [];
+  const selection = events.some(event => event.id === eventId) ? eventId : events[0]?.id;
+  const attendees = useQuery({
+    queryKey: ["attendees", user?.id, selection, attendeePage],
+    queryFn: () => api<{ attendees: Attendee[]; checkedIn: number; pagination: { totalPages: number } }>(`/events/${encodeURIComponent(selection!)}/attendees?page=${attendeePage}`),
+    enabled: !!selection && tab === "attendees",
+  });
+  const report = useQuery({
+    queryKey: ["event-analytics", user?.id, selection],
+    queryFn: () => api<EventReport>(`/events/${encodeURIComponent(selection!)}/analytics`),
+    enabled: !!selection && tab === "analytics",
+  });
+  const revenue = useQuery({
+    queryKey: ["organizer-revenue", user?.id],
+    queryFn: () => api<Revenue>("/organizers/me/revenue"),
+    enabled: !!user && tab === "revenue",
+  });
+  const profile = useQuery({
+    queryKey: ["organizer-profile", user?.id],
+    queryFn: () => api<{ businessName?: string; contactPhone?: string }>("/organizers/me/profile"),
+    enabled: !!user && tab === "settings",
+  });
+
+  async function changeStatus(id: string, operation: "publish" | "cancel") {
+    if (operation === "cancel" && !window.confirm("Cancel this event?")) return;
+    setSaving(true);
+    try {
+      await api(`/events/${encodeURIComponent(id)}/${operation}`, {});
+      await queryClient.invalidateQueries({ queryKey: key });
+    } catch (error) {
+      toast({ title: "Could not update the event", description: error instanceof Error ? error.message : undefined, variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const chooseEvent = selection ? (
+    <label className="flex items-center gap-3 text-sm">Event
+      <select className="rounded-md border bg-background p-2" value={selection} onChange={event => {
+        setEventId(event.target.value);
+        setAttendeePage(1);
+      }}>
+        {events.map(event => <option key={event.id} value={event.id}>{event.title}</option>)}
+      </select>
+    </label>
+  ) : <p>No events available.</p>;
+
+  return <div className="min-h-screen bg-background">
+    <Header />
+    <main className="container mx-auto space-y-6 px-4 py-8">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl font-bold">Organizer dashboard</h1>
+        <Button asChild><Link to="/create-event">Create event</Link></Button>
+      </div>
+      <DraftEventBanner />
+      {inventory.isError && <p role="alert">Organizer events could not be loaded.</p>}
+      <Tabs value={tab} onValueChange={setTab} className="space-y-4">
+        <TabsList className="h-auto flex-wrap justify-start">
+          {["overview", "events", "attendees", "revenue", "analytics", "vouchers", "settings"].map(value =>
+            <TabsTrigger key={value} value={value} className="capitalize">{value}</TabsTrigger>)}
+        </TabsList>
+        <TabsContent value="overview">
+          <Card><CardHeader><CardTitle>Event overview</CardTitle></CardHeader>
+            <CardContent className="space-y-3">
+              {inventory.isPending ? <p>Loading events…</p> : inventory.data && <>
+                <p>{events.length} events · {events.filter(event => event.status === "published").length} published</p>
+                <p>{events.reduce((total, event) => total + event.attendees, 0)} current tickets</p>
+                <p>{events.reduce((total, event) => total + event.waitlistCount, 0)} waitlist entries</p>
+              </>}
+              <Button asChild variant="outline"><a href={VOUCH_PLAY_STORE_URL} target="_blank" rel="noreferrer">Get the Vouch check-in app</a></Button>
+            </CardContent>
+          </Card>
+        </TabsContent>
+        <TabsContent value="events" className="space-y-3">
+          {inventory.isPending && <p>Loading events…</p>}
+          {inventory.data && !events.length && <p>You have no events yet.</p>}
+          {events.map(event => <Card key={event.id}><CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
+            <div><h2 className="font-semibold">{event.title}</h2>
+              <p className="text-sm text-muted-foreground">{new Date(event.startsAt).toLocaleString()} · {event.status} · {event.attendees} tickets · {event.waitlistCount} waiting</p>
+            </div>
+            <div className="flex gap-2">
+              {event.status === "draft" && <Button disabled={saving} onClick={() => void changeStatus(event.id, "publish")}>Publish</Button>}
+              {event.status === "published" && <>
+                <Button asChild variant="outline"><Link to={`/event/${event.id}`}>View event</Link></Button>
+                <Button variant="outline" disabled={saving} onClick={() => void changeStatus(event.id, "cancel")}>Cancel event</Button>
+              </>}
+            </div>
+          </CardContent></Card>)}
+        </TabsContent>
+        <TabsContent value="attendees" className="space-y-4">
+          {chooseEvent}
+          {selection && attendees.isPending && <p>Loading attendees…</p>}
+          {attendees.isError && <p role="alert">Attendees could not be loaded.</p>}
+          {attendees.data && <>
+            <p>{attendees.data.checkedIn} checked in</p>
+            {!attendees.data.attendees.length && <p>No attendee tickets yet.</p>}
+            <ul className="divide-y rounded-lg border px-4">
+              {attendees.data.attendees.map(row => <li key={row.id} className="flex justify-between gap-3 py-3 text-sm">
+                {row.owner?.profile?.displayName || row.owner?.email || row.ticketCode}
+                <span>{row.ticketTier?.name} · {row.status}</span>
+              </li>)}
+            </ul>
+            {attendees.data.pagination.totalPages > 1 && <div className="flex gap-2">
+              <Button variant="outline" disabled={attendeePage === 1} onClick={() => setAttendeePage(page => page - 1)}>Previous</Button>
+              <Button variant="outline" disabled={attendeePage === attendees.data.pagination.totalPages} onClick={() => setAttendeePage(page => page + 1)}>Next</Button>
+            </div>}
+          </>}
+        </TabsContent>
+        <TabsContent value="analytics" className="space-y-4">
+          {chooseEvent}
+          {selection && report.isPending && <p>Loading analytics…</p>}
+          {report.isError && <p role="alert">Event analytics could not be loaded.</p>}
+          {report.data && <>
+            <p>{report.data.summary.ticketsValidated} tickets checked in</p>
+            <ul className="divide-y rounded-lg border px-4">
+              {report.data.ticketsByTier.map(tier => <li className="py-3" key={tier.tierId}>{tier.tierName} · {tier.remainingSupply} of {tier.totalSupply} available</li>)}
+            </ul>
+          </>}
+        </TabsContent>
+        <TabsContent value="revenue" className="space-y-4">
+          {revenue.isPending && <p>Loading payouts…</p>}
+          {revenue.isError && <p role="alert">Payouts could not be loaded.</p>}
+          {revenue.data && <>
+            <p>{revenue.data.balance.currency} {revenue.data.balance.available.toFixed(2)} available</p>
+            {revenue.data.payouts.length ? <ul className="divide-y rounded-lg border px-4">
+              {revenue.data.payouts.map(payout => <li className="py-3" key={payout.id}>
+                {new Date(payout.requestedAt).toLocaleDateString()} · {revenue.data!.balance.currency} {payout.amount} · {payout.status}
+              </li>)}
+            </ul> : <p>No payouts requested.</p>}
+            <Button asChild variant="outline"><Link to="/vault?section=payouts">Manage payout requests</Link></Button>
+          </>}
+        </TabsContent>
+        <TabsContent value="vouchers"><VoucherManagement /></TabsContent>
+        <TabsContent value="settings">
+          {profile.isError && <p role="alert">Organizer profile could not be loaded.</p>}
+          {profile.data && <form className="max-w-sm space-y-3" onSubmit={async event => {
+            event.preventDefault();
+            const values = new FormData(event.currentTarget);
+            setSaving(true);
+            try {
+              await api("/organizers/me/profile", { businessName: values.get("businessName"), contactPhone: values.get("contactPhone") }, "PUT");
+              await profile.refetch();
+              toast({ title: "Organizer profile saved" });
+            } catch {
+              toast({ title: "Could not save the organizer profile", variant: "destructive" });
+            } finally {
+              setSaving(false);
+            }
+          }}>
+            <Label htmlFor="businessName">Business name</Label>
+            <Input id="businessName" name="businessName" defaultValue={profile.data.businessName} required minLength={2} maxLength={120} />
+            <Label htmlFor="contactPhone">Contact phone</Label>
+            <Input id="contactPhone" name="contactPhone" type="tel" defaultValue={profile.data.contactPhone} maxLength={20} />
+            <Button type="submit" disabled={saving}>Save settings</Button>
+          </form>}
+        </TabsContent>
+      </Tabs>
+    </main>
+    <Footer />
+  </div>;
+}

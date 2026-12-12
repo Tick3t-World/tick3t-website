@@ -5,6 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Search, MapPin, Calendar, Clock, ChevronLeft, ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { getPublishedEvents } from "@/lib/publishedEvents";
 import {
   Select,
   SelectContent,
@@ -12,39 +14,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-
-const featuredEvents = [
-  {
-    id: "1",
-    title: "Tech Innovation Summit 2024",
-    description: "The biggest tech gathering of the year — keynotes, demos, and networking with industry leaders.",
-    date: "MAR 15, 2024",
-    time: "9:00 AM",
-    venue: "San Francisco Convention Center",
-    category: "Technology",
-    image: "https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=1200&h=800&fit=crop",
-  },
-  {
-    id: "4",
-    title: "Music Festival Summer",
-    description: "Three stages, 40+ artists, one unforgettable weekend in the heart of New York City.",
-    date: "MAY 20, 2024",
-    time: "3:00 PM",
-    venue: "Central Park, NYC",
-    category: "Music",
-    image: "https://images.unsplash.com/photo-1470813740244-df37b8c1edcb?w=1200&h=800&fit=crop",
-  },
-  {
-    id: "9",
-    title: "Fashion Week Showcase",
-    description: "Runway shows, designer meet-and-greets, and exclusive after-parties in Milan.",
-    date: "SEP 18, 2024",
-    time: "8:00 PM",
-    venue: "Milan Fashion District",
-    category: "Fashion",
-    image: "https://images.unsplash.com/photo-1489533119213-66a5cd877091?w=1200&h=800&fit=crop",
-  },
-];
 
 const cities = [
   { value: "all", label: "All Cities" },
@@ -60,23 +29,29 @@ const Hero = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCity, setSelectedCity] = useState("all");
   const [currentSlide, setCurrentSlide] = useState(0);
+  const { data = [] } = useQuery({ queryKey: ["published-events"], queryFn: getPublishedEvents });
+  const featuredEvents = data.filter(event => event.featured).slice(0, 5);
 
   useEffect(() => {
+    if (featuredEvents.length < 2) return;
     const timer = setInterval(() => {
       setCurrentSlide((prev) => (prev + 1) % featuredEvents.length);
     }, 6000);
     return () => clearInterval(timer);
-  }, []);
+  }, [featuredEvents.length]);
 
-  const event = featuredEvents[currentSlide];
+  const event = featuredEvents[currentSlide] ?? featuredEvents[0];
 
   const goNext = () => setCurrentSlide((prev) => (prev + 1) % featuredEvents.length);
   const goPrev = () => setCurrentSlide((prev) => (prev - 1 + featuredEvents.length) % featuredEvents.length);
 
-  const searchUrl = `/events${searchQuery || selectedCity !== "all" ? `?${searchQuery ? `search=${searchQuery}` : ""}${selectedCity !== "all" ? `${searchQuery ? "&" : ""}city=${selectedCity}` : ""}` : ""}`;
+  const params = new URLSearchParams();
+  if (searchQuery.trim()) params.set("search", searchQuery.trim());
+  if (selectedCity !== "all") params.set("city", selectedCity);
+  const searchUrl = `/events?${params}`;
 
   return (
-    <section className="relative w-full min-h-[85vh] md:min-h-[90vh] flex flex-col">
+    <section className="relative w-full min-h-[65vh] flex flex-col bg-slate-950">
       {/* Background Image */}
       {featuredEvents.map((ev, i) => (
         <div
@@ -128,7 +103,7 @@ const Hero = () => {
       </div>
 
       {/* Featured Event Content */}
-      <div className="relative z-10 mt-auto px-4 pb-8 md:pb-12">
+      {event ? <div className="relative z-10 mt-auto px-4 pb-8 md:pb-12">
         <div className="max-w-4xl mx-auto">
           <div className="flex items-center gap-2 mb-3">
             <Badge className="bg-green-500/90 text-white border-0 text-xs">
@@ -162,7 +137,7 @@ const Hero = () => {
             </div>
             <div className="flex items-center gap-2">
               <MapPin className="h-4 w-4" />
-              <span>{event.venue}</span>
+              <span>{event.location}</span>
             </div>
           </div>
 
@@ -181,7 +156,7 @@ const Hero = () => {
         </div>
 
         {/* Slide Controls */}
-        <div className="max-w-4xl mx-auto flex items-center justify-between mt-8">
+        {featuredEvents.length > 1 && <div className="max-w-4xl mx-auto flex items-center justify-between mt-8">
           <div className="flex items-center gap-3">
             <button onClick={goPrev} className="p-2 rounded-full border border-white/20 text-white/60 hover:text-white hover:border-white/40 transition-colors">
               <ChevronLeft className="h-4 w-4" />
@@ -203,8 +178,11 @@ const Hero = () => {
               {String(currentSlide + 1).padStart(2, "0")} / {String(featuredEvents.length).padStart(2, "0")}
             </span>
           </div>
-        </div>
-      </div>
+        </div>}
+      </div> : <div className="relative z-10 mt-auto container mx-auto px-4 pb-12 text-white">
+        <h1 className="text-4xl font-bold md:text-6xl">Life happens live</h1>
+        <Button asChild className="mt-5"><Link to="/events">Browse events</Link></Button>
+      </div>}
     </section>
   );
 };

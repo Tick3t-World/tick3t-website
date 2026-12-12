@@ -1,111 +1,60 @@
-import React, {
-  createContext, useContext, useEffect, useMemo, useState, ReactNode, useCallback,
-} from "react";
-import { useAuth } from "@/contexts/AuthContext";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { api, useAuth } from "@/contexts/AuthContext";
 
 export interface WaitlistEntry {
-  position: number;     // 1-indexed position in the waitlist
-  joinedAt: number;     // epoch ms
+  eventId: string;
+  position: number;
+  joinedAt: number;
   eventTitle: string;
   eventDate: string;
   eventLocation: string;
   eventImage?: string;
 }
 
-type WaitlistStore = Record<string, WaitlistEntry>; // eventId → entry
-
-interface WaitlistContextProps {
-  entries: WaitlistStore;
-  isOnWaitlist: (eventId: string) => boolean;
-  join: (eventId: string, meta: Omit<WaitlistEntry, "position" | "joinedAt">) => number;
-  leave: (eventId: string) => void;
-  /** User's 1-indexed position, or 0 if not on waitlist */
-  position: (eventId: string) => number;
-  /** Displayed total (seed + user position) — feels like real social proof */
-  displayCount: (eventId: string) => number;
+interface WaitlistActions {
+  entries: Record<string, WaitlistEntry>;
+  join: (eventId: string) => Promise<WaitlistEntry>;
+  leave: (eventId: string) => Promise<void>;
 }
 
-const WaitlistContext = createContext<WaitlistContextProps | undefined>(undefined);
+const WaitlistContext = createContext<WaitlistActions | null>(null);
 
-/**
- * Deterministic seed so the first person to join still sees a realistic crowd.
- * Range: 15 – 299  (varies by event ID)
- */
-export const waitlistSeed = (eventId: string): number => {
-  let h = 0;
-  for (let i = 0; i < eventId.length; i++) {
-    h = (h * 31 + eventId.charCodeAt(i)) & 0x7fff;
-  }
-  return 15 + (h % 285);
-};
-
-const storageKey = (userId: string) => `tick3t.waitlist.${userId}`;
-
-const load = (userId: string): WaitlistStore => {
-  try {
-    const raw = localStorage.getItem(storageKey(userId));
-    return raw ? (JSON.parse(raw) as WaitlistStore) : {};
-  } catch {
-    return {};
-  }
-};
-
-const save = (userId: string, store: WaitlistStore) => {
-  localStorage.setItem(storageKey(userId), JSON.stringify(store));
-};
-
-export const WaitlistProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
+export function WaitlistProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  const [entries, setEntries] = useState<WaitlistStore>({});
+  return <AccountWaitlist key={user?.id ?? "guest"} signedIn={!!user}>{children}</AccountWaitlist>;
+}
 
+function AccountWaitlist({ children, signedIn }: { children: ReactNode; signedIn: boolean }) {
+  const [entries, setEntries] = useState<Record<string, WaitlistEntry>>({});
   useEffect(() => {
-    setEntries(user ? load(user.id) : {});
-  }, [user?.id]);
+    if (!signedIn) return;
+    let active = true;
+    api<WaitlistEntry[]>("/events/waitlist").then(rows => {
+      if (active) setEntries(current => ({ ...Object.fromEntries(rows.map(row => [row.eventId, row])), ...current }));
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [signedIn]);
 
-  const join = useCallback(
-    (eventId: string, meta: Omit<WaitlistEntry, "position" | "joinedAt">): number => {
-      if (!user) return 0;
-      if (entries[eventId]) return entries[eventId].position;
-      const position = Object.keys(entries).length + 1;
-      const next: WaitlistStore = {
-        ...entries,
-        [eventId]: { ...meta, position, joinedAt: Date.now() },
-      };
-      save(user.id, next);
-      setEntries(next);
-      return position;
-    },
-    [user?.id, entries],
-  );
+  async function join(eventId: string) {
+    const entry = await api<WaitlistEntry>(`/events/${encodeURIComponent(eventId)}/waitlist/member`, {});
+    setEntries(current => ({ ...current, [eventId]: entry }));
+    return entry;
+  }
 
-  const leave = useCallback(
-    (eventId: string) => {
-      if (!user) return;
-      const next = { ...entries };
+  async function leave(eventId: string) {
+    await api(`/events/${encodeURIComponent(eventId)}/waitlist/member`, undefined, "DELETE");
+    setEntries(current => {
+      const next = { ...current };
       delete next[eventId];
-      save(user.id, next);
-      setEntries(next);
-    },
-    [user?.id, entries],
-  );
+      return next;
+    });
+  }
 
-  const isOnWaitlist = useCallback((eventId: string) => !!entries[eventId], [entries]);
-  const position = useCallback((eventId: string) => entries[eventId]?.position ?? 0, [entries]);
-  const displayCount = useCallback(
-    (eventId: string) => waitlistSeed(eventId) + (entries[eventId]?.position ?? 0),
-    [entries],
-  );
+  return <WaitlistContext.Provider value={{ entries, join, leave }}>{children}</WaitlistContext.Provider>;
+}
 
-  const value = useMemo<WaitlistContextProps>(
-    () => ({ entries, isOnWaitlist, join, leave, position, displayCount }),
-    [entries, isOnWaitlist, join, leave, position, displayCount],
-  );
-
-  return <WaitlistContext.Provider value={value}>{children}</WaitlistContext.Provider>;
-};
-
-export const useWaitlist = (): WaitlistContextProps => {
-  const ctx = useContext(WaitlistContext);
-  if (!ctx) throw new Error("useWaitlist must be used within a WaitlistProvider");
-  return ctx;
-};
+export function useWaitlist() {
+  const value = useContext(WaitlistContext);
+  if (!value) throw new Error("WaitlistProvider is required");
+  return value;
+}

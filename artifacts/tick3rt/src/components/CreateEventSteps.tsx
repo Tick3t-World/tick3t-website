@@ -9,6 +9,9 @@ import TicketGenerationMethods, { TicketGenerationConfig } from "./TicketGenerat
 import TicketFeatures, { TicketFeaturesConfig } from "./TicketFeatures";
 import EventPricingStep, { type PricingData } from "./EventPricingStep";
 import EventReviewStep from "./EventReviewStep";
+import { api, useAuth } from "@/contexts/AuthContext";
+import { useToast } from "@/hooks/use-toast";
+import { useQuery } from "@tanstack/react-query";
 import type { PublishableEventData } from "@/lib/publishedEvents";
 
 export interface EventData {
@@ -25,8 +28,14 @@ interface CreateEventStepsProps {
   onComplete: (eventData: PublishableEventData) => Promise<boolean>;
 }
 
-const DRAFT_KEY = "tick3t_create_event_draft";
-const LEGACY_DRAFT_KEY = "tick3rt_create_event_draft";
+interface EventDraft {
+  currentStep: number;
+  eventData: EventData;
+  ticketDesign: Record<string, unknown>;
+  generationConfig: TicketGenerationConfig;
+  ticketFeatures: TicketFeaturesConfig;
+  pricingData: PricingData;
+}
 
 const DEFAULT_EVENT_DATA: EventData = {
   title: "",
@@ -80,48 +89,28 @@ const DEFAULT_PRICING_DATA: PricingData = {
   ticketTiers: [],
 };
 
-function getDraftRaw(): string | null {
-  return localStorage.getItem(DRAFT_KEY) ?? localStorage.getItem(LEGACY_DRAFT_KEY);
+export function useOrganizerDraft() {
+  const { user } = useAuth();
+  return useQuery({
+    queryKey: ["organizer-event-draft", user?.id],
+    queryFn: () => api<{ draft: EventDraft | null }>("/organizers/me/event-draft"),
+    enabled: !!user?.isOrganizer,
+    staleTime: 0,
+  });
 }
 
-function loadDraft() {
-  try {
-    const raw = getDraftRaw();
-    if (!raw) return null;
-    if (!localStorage.getItem(DRAFT_KEY)) {
-      localStorage.setItem(DRAFT_KEY, raw);
-      localStorage.removeItem(LEGACY_DRAFT_KEY);
-    }
-    return JSON.parse(raw);
-  } catch {
-    return null;
-  }
+function CreateEventSteps(props: CreateEventStepsProps) {
+  const { user } = useAuth();
+  const draft = useOrganizerDraft();
+  if (draft.isPending) return <p>Loading event draft…</p>;
+  if (draft.isError) return <p role="alert">Could not load the event draft. <Button variant="link" onClick={() => void draft.refetch()}>Retry</Button></p>;
+  return <EventWizard {...props} key={user?.id} initialDraft={draft.data.draft} />;
 }
 
-function saveDraft(draft: object) {
-  try {
-    localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
-  } catch {
-    // Ignore storage quota errors
-  }
-}
-
-function clearDraft() {
-  try {
-    localStorage.removeItem(DRAFT_KEY);
-    localStorage.removeItem(LEGACY_DRAFT_KEY);
-  } catch {
-    // Ignore
-  }
-}
-
-function isDraftNonEmpty(eventData: EventData, currentStep: number): boolean {
-  return currentStep > 1 || Object.values(eventData).some((v) => v !== "");
-}
-
-const CreateEventSteps = ({ onComplete }: CreateEventStepsProps) => {
-  // Read one immutable snapshot so every state value is restored from the same draft.
-  const [initialDraft] = useState(() => loadDraft());
+const EventWizard = ({ onComplete, initialDraft }: CreateEventStepsProps & { initialDraft: EventDraft | null }) => {
+  const { toast } = useToast();
+  const [saving, setSaving] = useState(false);
+  const [savedSnapshot, setSavedSnapshot] = useState(() => JSON.stringify(initialDraft));
   const [currentStep, setCurrentStep] = useState<number>(() => initialDraft?.currentStep ?? 1);
 
   const [eventData, setEventData] = useState<EventData>(() => initialDraft?.eventData ?? DEFAULT_EVENT_DATA);
@@ -142,63 +131,49 @@ const CreateEventSteps = ({ onComplete }: CreateEventStepsProps) => {
     ticketTiers: initialDraft?.pricingData?.ticketTiers ?? [],
   }));
 
-  const persistDraft = (
-    overrides: Partial<{
-      currentStep: number;
-      eventData: EventData;
-      ticketDesign: any;
-      generationConfig: TicketGenerationConfig;
-      ticketFeatures: TicketFeaturesConfig;
-      pricingData: typeof DEFAULT_PRICING_DATA;
-    }> = {},
-  ) => {
-    saveDraft({
-      currentStep,
-      eventData,
-      ticketDesign,
-      generationConfig,
-      ticketFeatures,
-      pricingData,
-      ...overrides,
-    });
-  };
+  const [showRestoredBanner, setShowRestoredBanner] = useState(Boolean(initialDraft));
+  const currentDraft = { currentStep, eventData, ticketDesign, generationConfig, ticketFeatures, pricingData };
+  const changed = JSON.stringify(currentDraft) !== savedSnapshot && (currentStep > 1 || !!eventData.title || !!eventData.description);
 
-  // Track whether we restored a non-empty draft on mount so we can show a banner
-  const [showRestoredBanner, setShowRestoredBanner] = useState<boolean>(
-    () => Boolean(
-      initialDraft
-      && ((initialDraft.currentStep ?? 1) > 1
-        || Object.values(initialDraft.eventData ?? {}).some((v: unknown) => v !== "")),
-    ),
-  );
-
-  // Persist entire draft to localStorage whenever any piece changes
   useEffect(() => {
-    saveDraft({ currentStep, eventData, ticketDesign, generationConfig, ticketFeatures, pricingData });
-  }, [currentStep, eventData, ticketDesign, generationConfig, ticketFeatures, pricingData]);
-
-  // Warn before tab close when there is unsaved draft data
-  useEffect(() => {
-    const handler = (e: BeforeUnloadEvent) => {
-      persistDraft();
-      if (isDraftNonEmpty(eventData, currentStep)) {
-        e.preventDefault();
-        e.returnValue = "";
-      }
-    };
+    if (!changed) return;
+    const handler = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
-  }, [currentStep, eventData, ticketDesign, generationConfig, ticketFeatures, pricingData]);
+  }, [changed]);
 
-  const handleStartOver = () => {
-    clearDraft();
-    setCurrentStep(1);
-    setEventData(DEFAULT_EVENT_DATA);
-    setTicketDesign({});
-    setGenerationConfig(DEFAULT_GENERATION_CONFIG);
-    setTicketFeatures(DEFAULT_TICKET_FEATURES);
-    setPricingData(DEFAULT_PRICING_DATA);
-    setShowRestoredBanner(false);
+  async function saveDraft(step = currentStep) {
+    const draft = { ...currentDraft, currentStep: step };
+    setSaving(true);
+    try {
+      await api("/organizers/me/event-draft", draft, "PUT");
+      setSavedSnapshot(JSON.stringify(draft));
+      setCurrentStep(step);
+      return true;
+    } catch (error) {
+      toast({ title: "Could not save the event draft", description: error instanceof Error ? error.message : undefined, variant: "destructive" });
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const handleStartOver = async () => {
+    setSaving(true);
+    try {
+      await api("/organizers/me/event-draft", undefined, "DELETE");
+      setCurrentStep(1);
+      setEventData(DEFAULT_EVENT_DATA);
+      setTicketDesign({});
+      setGenerationConfig(DEFAULT_GENERATION_CONFIG);
+      setTicketFeatures(DEFAULT_TICKET_FEATURES);
+      setPricingData(DEFAULT_PRICING_DATA);
+      setShowRestoredBanner(false);
+    } catch {
+      toast({ title: "Could not clear the event draft", variant: "destructive" });
+    } finally {
+      setSaving(false);
+    }
   };
 
   const steps = [
@@ -210,26 +185,8 @@ const CreateEventSteps = ({ onComplete }: CreateEventStepsProps) => {
     { id: 6, title: "Review & Publish", description: "Final review and launch" }
   ];
 
-  const nextStep = () => {
-    if (currentStep < steps.length) {
-      const next = currentStep + 1;
-      persistDraft({ currentStep: next });
-      setCurrentStep(next);
-    }
-  };
-
-  const prevStep = () => {
-    if (currentStep > 1) {
-      const previous = currentStep - 1;
-      persistDraft({ currentStep: previous });
-      setCurrentStep(previous);
-    }
-  };
-
-  const handleTicketFeaturesChange = (features: TicketFeaturesConfig) => {
-    persistDraft({ ticketFeatures: features });
-    setTicketFeatures(features);
-  };
+  const nextStep = () => { if (currentStep < steps.length) void saveDraft(currentStep + 1); };
+  const prevStep = () => { if (currentStep > 1) void saveDraft(currentStep - 1); };
 
   const handleComplete = async () => {
     const finalEventData = {
@@ -239,8 +196,8 @@ const CreateEventSteps = ({ onComplete }: CreateEventStepsProps) => {
       generationConfig,
       ticketFeatures,
     };
-    const published = await onComplete(finalEventData);
-    if (published) clearDraft();
+    setSaving(true);
+    try { await onComplete(finalEventData); } finally { setSaving(false); }
   };
 
   const renderStepContent = () => {
@@ -271,7 +228,7 @@ const CreateEventSteps = ({ onComplete }: CreateEventStepsProps) => {
         return (
           <TicketFeatures
             features={ticketFeatures}
-            onFeaturesChange={handleTicketFeaturesChange}
+            onFeaturesChange={setTicketFeatures}
           />
         );
       case 5:
@@ -385,7 +342,7 @@ const CreateEventSteps = ({ onComplete }: CreateEventStepsProps) => {
           <Button 
             variant="outline" 
             onClick={prevStep}
-            disabled={currentStep === 1}
+            disabled={saving || currentStep === 1}
             className="flex items-center gap-1 sm:gap-2 text-xs sm:text-sm"
             size="sm"
           >
@@ -394,9 +351,13 @@ const CreateEventSteps = ({ onComplete }: CreateEventStepsProps) => {
             <span className="sm:hidden">Prev</span>
           </Button>
 
+          <Button variant="outline" size="sm" disabled={saving} onClick={() => void saveDraft().then(ok => {
+            if (ok) toast({ title: "Event draft saved" });
+          })}>Save draft</Button>
+
           <Button
             variant="ghost"
-            onClick={handleStartOver}
+            disabled={saving} onClick={() => void handleStartOver()}
             className="flex items-center gap-1 sm:gap-2 text-xs sm:text-sm text-muted-foreground hover:text-destructive"
             size="sm"
             aria-label="Start over"
@@ -408,7 +369,7 @@ const CreateEventSteps = ({ onComplete }: CreateEventStepsProps) => {
         
         {currentStep < steps.length ? (
           <Button 
-            onClick={nextStep}
+            onClick={nextStep} disabled={saving}
             className="flex items-center gap-1 sm:gap-2 bg-gradient-to-r from-blue-500 to-indigo-500 hover:from-blue-600 hover:to-indigo-600 text-xs sm:text-sm"
             size="sm"
           >
@@ -418,7 +379,7 @@ const CreateEventSteps = ({ onComplete }: CreateEventStepsProps) => {
           </Button>
         ) : (
           <Button 
-            onClick={handleComplete}
+            onClick={handleComplete} disabled={saving}
             className="flex items-center gap-1 sm:gap-2 bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-xs sm:text-sm"
             size="sm"
           >

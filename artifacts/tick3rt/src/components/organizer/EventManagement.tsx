@@ -8,7 +8,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Calendar, MapPin, Users, Search, Plus, Edit, Trash2, Eye, Copy, ChevronDown, ChevronUp, ListOrdered, UserPlus, Share2, Target } from "lucide-react";
 import { Link } from "react-router-dom";
 import { tierSplit, followersGained } from "@/hooks/useOrganizerAnalytics";
-import { waitlistSeed } from "@/contexts/WaitlistContext";
 import { EventResultsShareModal } from "@/components/organizer/EventResultsShareModal";
 import { useEventGoals } from "@/hooks/useEventGoals";
 
@@ -114,7 +113,7 @@ const EventManagement = () => {
         {filteredEvents.map((event) => {
           const [generalPct, vipPct, backstagePct] = tierSplit(event.id);
           const gained = followersGained(event.id);
-          const waitlistCount = event.ticketsSold >= event.totalTickets ? waitlistSeed(event.id) : 0;
+          const waitlistCount = 0;
           const isExpanded = expandedId === event.id;
           const sellPct = event.totalTickets > 0
             ? Math.round((event.ticketsSold / event.totalTickets) * 100)

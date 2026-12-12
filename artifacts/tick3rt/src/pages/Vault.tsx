@@ -8,11 +8,11 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useAuth } from "@/contexts/AuthContext";
+import { api, useAuth } from "@/contexts/AuthContext";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { VaultToolbar } from "@/components/vault/VaultToolbar";
 import OrganizerVault from "@/components/vault/OrganizerVault";
-import QRCodeLib from "qrcode";
 import { Calendar, MapPin, Clock, Wallet, DollarSign, Tag, ArrowUpRight, Shield, ExternalLink, TrendingUp, Banknote, Download, Archive, Music, BadgeCheck, GraduationCap, Award, AtSign } from "lucide-react";
 
 type VaultCategory = "concert" | "membership" | "course" | "giftcard" | "badge" | "username";
@@ -27,116 +27,129 @@ const CATEGORY_META: Record<VaultCategory, { label: string; short: string; icon:
 };
 
 const Vault = () => {
-  const { isOrganizer } = useAuth();
+  const { isOrganizer, user } = useAuth();
   const [params,setParams]=useSearchParams();
   const giftsOpen=params.get("section")==="gifts";
+  const payoutsOpen=params.get("section")==="payouts";
   const { toast } = useToast();
 
-  const [qrCodes, setQrCodes] = useState<Record<string, string>>({});
+  const [admissionQr, setAdmissionQr] = useState<{ userId: string; dataUrl: string }>();
   const [vaultSearch, setVaultSearch] = useState("");
   const [vaultStatus, setVaultStatus] = useState<"all" | "valid" | "used">("all");
   const [vaultSort, setVaultSort] = useState<"date-desc" | "date-asc" | "price-desc" | "price-asc" | "name">("date-desc");
   const [vaultLayout, setVaultLayout] = useState<"grid" | "list">("grid");
   const [vaultCategory, setVaultCategory] = useState<"all" | VaultCategory>("all");
 
-  const myTickets: Array<{
-    id: string; title: string; date: string; time: string; location: string;
-    tier: string; status: string; price: number; bgGradient: string; organizer: string;
-    ticketNumber: string; sortDate: string; category: VaultCategory;
-    meta?: string; subtitle?: string;
-  }> = [
-    {
-      id: "1", title: "Bass Drop Festival 2024", date: "Mar 15, 2024", time: "9:00 PM",
-      location: "Miami Beach Arena", tier: "VIP", status: "valid", price: 189,
-      bgGradient: "from-violet-600 to-pink-500", organizer: "Live Nation",
-      ticketNumber: "TK-00142", sortDate: "2024-03-15T21:00:00", category: "concert",
-    },
-    {
-      id: "2", title: "Tech Innovation Summit", date: "Mar 25, 2024", time: "10:00 AM",
-      location: "SF Convention Center", tier: "General", status: "valid", price: 89,
-      bgGradient: "from-cyan-600 to-blue-500", organizer: "TechEvents Co",
-      ticketNumber: "TK-00298", sortDate: "2024-03-25T10:00:00", category: "concert",
-    },
-    {
-      id: "3", title: "Art Gallery Opening", date: "Feb 10, 2024", time: "7:00 PM",
-      location: "Brooklyn Museum, NYC", tier: "General", status: "used", price: 75,
-      bgGradient: "from-amber-500 to-orange-600", organizer: "ArtSpace NYC",
-      ticketNumber: "TK-00067", sortDate: "2024-02-10T19:00:00", category: "concert",
-    },
-    {
-      id: "m1", title: "Vouch Insider Club", date: "Renews Jan 2025", time: "Annual",
-      location: "Members-only benefits", tier: "Gold", status: "valid", price: 120,
-      bgGradient: "from-amber-500 to-orange-600", organizer: "Vouch",
-      ticketNumber: "MEM-00812", sortDate: "2025-01-10T00:00:00", category: "membership",
-      subtitle: "Priority pre-sales · Lounge access",
-    },
-    {
-      id: "c1", title: "Blockchain Fundamentals", date: "Issued Nov 20, 2024", time: "Verified",
-      location: "Tick3t Academy", tier: "Certificate", status: "valid", price: 0,
-      bgGradient: "from-emerald-500 to-teal-600", organizer: "Tick3t Academy",
-      ticketNumber: "CRED-00021", sortDate: "2024-11-20T00:00:00", category: "course",
-      subtitle: "12 modules · 40 hrs",
-    },
-    {
-      id: "b1", title: "HIFA 2024 Attendee", date: "Awarded May 2024", time: "Lifetime",
-      location: "Harare International Festival", tier: "Attendance", status: "valid", price: 0,
-      bgGradient: "from-cyan-500 to-blue-600", organizer: "HIFA",
-      ticketNumber: "BDG-HIFA24", sortDate: "2024-05-08T00:00:00", category: "badge",
-      subtitle: "Proof of attendance",
-    },
-    {
-      id: "u1", title: "@raves", date: "Owned since Jun 2024", time: "Permanent",
-      location: "Tick3t handle", tier: "Rare", status: "valid", price: 250,
-      bgGradient: "from-fuchsia-500 to-purple-600", organizer: "Tick3t Names",
-      ticketNumber: "NAME-RAVES", sortDate: "2024-06-14T00:00:00", category: "username",
-      subtitle: "5-letter · Category: Music",
-    },
-  ];
-
-  const resaleListings = [
-    { id: "r1", title: "Music Festival Extra", date: "Apr 15", location: "Austin, TX", originalPrice: 125, askingPrice: 150, status: "listed" },
-    { id: "r2", title: "Comedy Night VIP", date: "May 2", location: "Chicago, IL", originalPrice: 80, askingPrice: 95, status: "sold" },
-  ];
-
-  const resaleStats = {
-    totalEarnings: 320,
-    pendingPayout: 150,
-    ticketsSold: 3,
-    activeListing: 1,
+  type ServerTicket = {
+    id: string; eventTitle: string | null; eventDate: string | null; eventTime: string | null;
+    eventLocation: string | null; eventStartsAt: string | null; tierName: string | null;
+    status: string; category: VaultCategory; purchasePrice: number | null; currency: string | null;
+    ticketCode: string; listing: { id: string; askingPrice: number; status: string } | null;
   };
-
+  const [owned, setOwned] = useState<{ userId: string; tickets: ServerTicket[] } | null>(null);
+  const [balance, setBalance] = useState<{ userId: string; available: number; earned: number; currency: string } | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [revision, setRevision] = useState(0);
   useEffect(() => {
-    const generateQRCodes = async () => {
-      const codes: Record<string, string> = {};
-      for (const ticket of myTickets) {
-        if (ticket.status === "valid") {
-          try {
-            const qrData = JSON.stringify({
-              ticketId: ticket.id,
-              ticketNumber: ticket.ticketNumber,
-              event: ticket.title,
-              timestamp: Date.now(),
-            });
-            codes[ticket.id] = await QRCodeLib.toDataURL(qrData, {
-              width: 80, margin: 1,
-              color: { dark: "#000000", light: "#FFFFFF" },
-            });
-          } catch (e) {
-            console.error("QR generation failed", e);
-          }
-        }
+    if (!user || giftsOpen || (isOrganizer && !payoutsOpen)) return;
+    let active = true;
+    const userId = user.id;
+    setLoadError(false);
+    async function load() {
+      const tickets: ServerTicket[] = [];
+      for (let page = 1; ; page++) {
+        const result = await api<{ tickets: ServerTicket[]; pagination: { totalPages: number } }>(`/tickets/vault?limit=100&page=${page}`);
+        if (!active) return;
+        tickets.push(...result.tickets);
+        if (page >= result.pagination.totalPages) break;
       }
-      setQrCodes(codes);
-    };
-    generateQRCodes();
-  }, []);
+      setOwned({ userId, tickets });
+    }
+    if (!payoutsOpen) load().catch(() => { if (active) setLoadError(true); });
+    api<{ available: number; earned: number; currency: string }>("/account/balance")
+      .then(value => { if (active) setBalance({ userId, ...value }); })
+      .catch(() => { if (active) setLoadError(true); });
+    return () => { active = false; };
+  }, [user?.id, giftsOpen, isOrganizer, payoutsOpen, revision]);
 
-  const handleListForResale = (_ticketId: string) => {
-    toast({ title: "Listed for resale", description: "Your ticket is now visible on the marketplace." });
+  const myTickets = (owned && owned.userId === user?.id ? owned.tickets : []).map(ticket => ({
+    id: ticket.id,
+    title: ticket.eventTitle ?? "",
+    date: ticket.eventDate ?? "",
+    time: ticket.eventTime ?? "",
+    location: ticket.eventLocation ?? "",
+    tier: ticket.tierName ?? "",
+    organizer: "",
+    status: ticket.status,
+    category: ticket.category,
+    bgGradient: CATEGORY_META[ticket.category].accent,
+    ticketNumber: ticket.ticketCode ?? "",
+    sortDate: ticket.eventStartsAt ?? "",
+    price: ticket.purchasePrice ?? 0,
+    currency: ticket.currency ?? "USD",
+    listing: ticket.listing,
+    subtitle: undefined as string | undefined,
+    meta: undefined as string | undefined,
+  }));
+  const resaleListings = myTickets.flatMap(ticket => ticket.listing?.status === "active" ? [{
+    id: ticket.listing.id, title: ticket.title, date: ticket.date, location: ticket.location,
+    originalPrice: ticket.price, askingPrice: Number(ticket.listing.askingPrice), status: "listed",
+  }] : []);
+  const accountBalance = balance && balance.userId === user?.id ? balance : null;
+  const resaleStats = {
+    totalEarnings: accountBalance?.earned,
+    pendingPayout: accountBalance?.available ?? 0,
+    activeListing: resaleListings.length,
   };
 
-  const handleWithdraw = () => {
-    toast({ title: "Withdrawal requested", description: `$${resaleStats.pendingPayout} will be sent to your Paynow account.` });
+  const handleListForResale = async (ticketId: string) => {
+    const value = window.prompt("Enter your USD asking price");
+    if (value === null) return;
+    const askingPrice = Number(value);
+    if (!Number.isFinite(askingPrice) || askingPrice <= 0) {
+      toast({ title: "Enter a positive asking price", variant: "destructive" });
+      return;
+    }
+    try {
+      await api("/marketplace/listings", { ticketId, askingPrice });
+      setRevision(current => current + 1);
+      toast({ title: "Ticket listed on the marketplace" });
+    } catch (error) {
+      toast({ title: "Could not list the ticket", description: error instanceof Error ? error.message : undefined, variant: "destructive" });
+    }
+  };
+
+  const cancelListing = async (listingId: string) => {
+    try {
+      await api(`/marketplace/${encodeURIComponent(listingId)}`, undefined, "DELETE");
+      setRevision(current => current + 1);
+      toast({ title: "Listing removed" });
+    } catch (error) {
+      toast({ title: "Could not remove the listing", description: error instanceof Error ? error.message : undefined, variant: "destructive" });
+    }
+  };
+
+  const handleWithdraw = async () => {
+    if (!accountBalance || accountBalance.available <= 0) return;
+    const notes = window.prompt("Enter the bank account details for your payout request");
+    if (!notes?.trim()) return;
+    try {
+      await api("/account/payouts", { amount: accountBalance.available, method: "bank_transfer", notes: notes.trim() });
+      setRevision(current => current + 1);
+      toast({ title: "Payout request submitted" });
+    } catch (error) {
+      toast({ title: "Could not request the payout", description: error instanceof Error ? error.message : undefined, variant: "destructive" });
+    }
+  };
+
+  const showQr = async (ticketId: string) => {
+    if (!user) return;
+    try {
+      const result = await api<{ dataUrl: string }>(`/tickets/${encodeURIComponent(ticketId)}/qr`);
+      setAdmissionQr({ userId: user.id, dataUrl: result.dataUrl });
+    } catch {
+      toast({ title: "Admission QR could not be loaded", variant: "destructive" });
+    }
   };
 
   const visibleVaultTickets = [...myTickets]
@@ -161,6 +174,19 @@ const Vault = () => {
   if (giftsOpen) {
     return <div className="min-h-screen bg-background"><Header/><main className="container mx-auto px-4 sm:px-6 py-6 space-y-6"><div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-bold">Vault · My gifts</h1><p className="text-sm text-muted-foreground">Your gift cards, vouchers and gift activity.</p></div><Button variant="outline" onClick={()=>setParams({})}>Back to Vault</Button><Button asChild variant="outline"><Link to="/marketplace/gift-cards-vouchers">Explore gifts</Link></Button></div><GiftCards embeddedWallet/></main><Footer/></div>;
   }
+  if (payoutsOpen) {
+    return <div className="min-h-screen bg-background"><Header />
+      <main className="container mx-auto space-y-4 px-4 py-8">
+        <h1 className="text-2xl font-bold">Payout requests</h1>
+        {loadError && <p role="alert">Payout balance could not be loaded.</p>}
+        {accountBalance && <>
+          <p>{accountBalance.currency} {accountBalance.available.toFixed(2)} available</p>
+          <Button disabled={accountBalance.available <= 0} onClick={() => void handleWithdraw()}>Request bank payout</Button>
+        </>}
+        <Button asChild variant="outline"><Link to="/vault">Back to Vault</Link></Button>
+      </main><Footer />
+    </div>;
+  }
   if (isOrganizer) {
     return (
       <div className="min-h-screen bg-background">
@@ -176,6 +202,7 @@ const Vault = () => {
   return (
     <div className="min-h-screen bg-background">
       <Header />
+      {loadError && <p role="alert" className="container py-3">Some Vault information could not be loaded.</p>}
 
       <main className="container mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {/* Page heading */}
@@ -194,8 +221,8 @@ const Vault = () => {
           <div className="grid grid-cols-4 divide-x divide-border/60">
             {[
               { icon: Archive,    value: myTickets.length.toString(),          label: "Items",   iconBg: "bg-violet-500/10", color: "text-violet-500" },
-              { icon: DollarSign, value: `$${resaleStats.totalEarnings}`,       label: "Earned",  iconBg: "bg-emerald-500/10", color: "text-emerald-500" },
-              { icon: TrendingUp, value: `$${resaleStats.pendingPayout}`,       label: "Pending", iconBg: "bg-orange-500/10", color: "text-orange-500" },
+              { icon: DollarSign, value: resaleStats.totalEarnings == null ? "—" : `$${resaleStats.totalEarnings.toFixed(2)}`,       label: "Earned",  iconBg: "bg-emerald-500/10", color: "text-emerald-500" },
+              { icon: TrendingUp, value: `$${resaleStats.pendingPayout}`,       label: "Available", iconBg: "bg-orange-500/10", color: "text-orange-500" },
               { icon: Tag,        value: resaleStats.activeListing.toString(),  label: "Listed",  iconBg: "bg-blue-500/10",   color: "text-blue-500"   },
             ].map((s) => (
               <div key={s.label} className="flex flex-col items-center justify-center gap-2 p-5">
@@ -302,7 +329,7 @@ const Vault = () => {
                                 </div>
                                 <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
                                   <span><span className="text-muted-foreground">Tier</span> <strong>{ticket.tier}</strong></span>
-                                  <span><span className="text-muted-foreground">Price</span> <strong>${ticket.price}</strong></span>
+                                  <span><span className="text-muted-foreground">Price</span> <strong>{ticket.currency} {ticket.price.toFixed(2)}</strong></span>
                                   <span><span className="text-muted-foreground">No.</span> <strong className="font-mono text-[11px]">{ticket.ticketNumber}</strong></span>
                                 </div>
                               </div>
@@ -315,8 +342,8 @@ const Vault = () => {
                                     {ticket.category === "concert" ? "List for Resale" : ticket.category === "username" ? "List for Sale" : "Transfer / Sell"}
                                   </Button>
                                 )}
-                                <Button variant="outline" size="sm" className={`h-8 text-xs ${isTransferable ? "" : "flex-1"}`}>
-                                  <Download className="h-3 w-3 mr-1" /> Save
+                                <Button variant="outline" size="sm" className={`h-8 text-xs ${isTransferable ? "" : "flex-1"}`} onClick={() => void showQr(ticket.id)}>
+                                  <Download className="h-3 w-3 mr-1" /> Show QR
                                 </Button>
                               </div>
                             )}
@@ -358,24 +385,12 @@ const Vault = () => {
                                   </div>
                                   <div className="text-right">
                                     <p className="text-[9px] sm:text-[10px] opacity-60 uppercase tracking-wider">{ticket.category === "giftcard" ? "Value" : ticket.price === 0 ? "Status" : "Price"}</p>
-                                    <p className="text-xs sm:text-sm font-bold">{ticket.price === 0 ? "Owned" : `$${ticket.price}`}</p>
+                                    <p className="text-xs sm:text-sm font-bold">{ticket.price === 0 ? "Owned" : `${ticket.currency} ${ticket.price.toFixed(2)}`}</p>
                                   </div>
                                 </div>
                               </div>
                               <div className="absolute right-0 top-0 bottom-0 w-16 hidden sm:flex flex-col items-center justify-center bg-white/10 backdrop-blur-sm">
-                                {isConcert && qrCodes[ticket.id] ? (
-                                  <>
-                                    <img src={qrCodes[ticket.id]} alt="QR" className="w-12 h-12 rounded" />
-                                    <p className="text-[8px] mt-1 opacity-60 font-medium">SCAN</p>
-                                  </>
-                                ) : (
-                                  <>
-                                    <div className="w-12 h-12 rounded-lg bg-white/20 flex items-center justify-center">
-                                      <CatIcon className="h-6 w-6 text-white" />
-                                    </div>
-                                    <p className="text-[8px] mt-1 opacity-60 font-medium uppercase">{catMeta.short}</p>
-                                  </>
-                                )}
+
                               </div>
                             </div>
                             {ticket.status === "valid" && (
@@ -386,8 +401,8 @@ const Vault = () => {
                                     {ticket.category === "concert" ? "Resell" : ticket.category === "username" ? "Sell" : "Transfer"}
                                   </Button>
                                 )}
-                                <Button variant="outline" size="sm" className={`h-8 text-xs ${isTransferable ? "" : "flex-1"}`}>
-                                  <Download className="h-3 w-3 mr-1" /> Save
+                                <Button variant="outline" size="sm" className={`h-8 text-xs ${isTransferable ? "" : "flex-1"}`} onClick={() => void showQr(ticket.id)}>
+                                  <Download className="h-3 w-3 mr-1" /> Show QR
                                 </Button>
                               </div>
                             )}
@@ -409,7 +424,7 @@ const Vault = () => {
                 <CardContent className="p-4 flex items-center justify-between">
                   <div>
                     <p className="font-semibold text-sm">Ready to withdraw</p>
-                    <p className="text-xs text-muted-foreground">${resaleStats.pendingPayout} available · Sent via Paynow</p>
+                    <p className="text-xs text-muted-foreground">${resaleStats.pendingPayout} available for payout</p>
                   </div>
                   <Button size="sm" onClick={handleWithdraw} className="bg-green-600 hover:bg-green-700">
                     <Wallet className="h-3 w-3 mr-1" /> Withdraw
@@ -447,7 +462,7 @@ const Vault = () => {
                         <p className="font-bold text-sm">${listing.askingPrice}</p>
                       </div>
                       {listing.status === "listed" && (
-                        <Button variant="destructive" size="sm" className="h-8 text-xs">Remove</Button>
+                        <Button variant="destructive" size="sm" className="h-8 text-xs" onClick={() => void cancelListing(listing.id)}>Remove</Button>
                       )}
                     </div>
                   </CardContent>
@@ -470,6 +485,12 @@ const Vault = () => {
         </Tabs>
       </main>
 
+      <Dialog open={!!admissionQr && admissionQr.userId === user?.id} onOpenChange={open => { if (!open) setAdmissionQr(undefined); }}>
+        <DialogContent>
+          <DialogTitle>Admission QR</DialogTitle>
+          {admissionQr?.userId === user?.id && <img className="mx-auto w-56" src={admissionQr?.dataUrl} alt="Ticket admission QR code" />}
+        </DialogContent>
+      </Dialog>
       <Footer />
     </div>
   );

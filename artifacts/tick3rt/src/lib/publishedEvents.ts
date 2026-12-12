@@ -1,9 +1,7 @@
 import type { TicketFeaturesConfig } from "@/components/TicketFeatures";
 import { api } from "@/contexts/AuthContext";
 import {
-  createEvent,
   type PublishedEvent,
-  type PublishedEventInput,
 } from "@workspace/api-client-react";
 
 export type PublishedEventRecord = Omit<PublishedEvent, "ticketTiers"> & {
@@ -15,6 +13,9 @@ export type PublishedEventRecord = Omit<PublishedEvent, "ticketTiers"> & {
     quantity: number;
     available: number;
   }>;
+  featured?: boolean;
+  locationCity?: string | null;
+  waitlistCount?: number;
   resaleAvailable?: number;
   resaleFromPrice?: number;
 };
@@ -37,7 +38,7 @@ type CentralEvent = Omit<PublishedEventRecord, "ticketTiers" | "organizer" | "ca
     remainingSupply: number;
   }>;
 };
-const categoryLabels: Record<string, string> = {
+export const categoryLabels: Record<string, string> = {
   music: "Music Festival",
   arts: "Art & Culture",
   tech: "Tech & Networking",
@@ -50,8 +51,7 @@ const categoryLabels: Record<string, string> = {
 };
 const defaultImage = "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=1200&h=600&fit=crop";
 
-function normalizeEvent(event: PublishedEventRecord | CentralEvent): PublishedEventRecord {
-  if (!("startsAt" in event)) return event;
+function normalizeEvent(event: CentralEvent): PublishedEventRecord {
   return {
     ...event,
     organizer: event.organizer ?? "",
@@ -97,83 +97,70 @@ export interface PublishableEventData {
   ticketFeatures: TicketFeaturesConfig;
 }
 
-function formatPublishedDate(value: string) {
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return { date: "Date to be announced", time: "Time to be announced" };
-
-  return {
-    date: parsed.toLocaleDateString(undefined, {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    }),
-    time: parsed.toLocaleTimeString(undefined, {
-      hour: "numeric",
-      minute: "2-digit",
-    }),
+export async function publishEvent(eventData: PublishableEventData): Promise<PublishedEventRecord> {
+  const currency = eventData.currency || "USD";
+  const tiers: { name: string; description?: string; price: number; totalSupply: number; currency: string }[] = eventData.ticketTiers?.length
+    ? eventData.ticketTiers.map(tier => ({
+        name: tier.name.trim(),
+        description: tier.description.trim(),
+        price: Number(tier.price),
+        totalSupply: Number(tier.quantity),
+        currency,
+      }))
+    : [{
+        name: "General Admission",
+        price: Number(eventData.price),
+        totalSupply: Number(eventData.totalTickets || eventData.generationConfig?.limitedQuantity),
+        currency,
+      }];
+  const categoryByName: Record<string, string> = {
+    music: "music", concert: "music", festival: "music", theater: "arts", exhibition: "arts", networking: "business", conference: "business", workshop: "education", sports: "sports", art: "arts", arts: "arts", technology: "tech",
+    tech: "tech", food: "food", business: "business", education: "education", charity: "charity",
   };
-}
-
-export async function publishEvent(
-  eventData: PublishableEventData,
-): Promise<PublishedEventRecord> {
-  const { date, time } = formatPublishedDate(eventData.date);
-  const configuredTotal = Number.parseInt(eventData.totalTickets, 10);
-  const fallbackTotal = eventData.generationConfig?.limitedQuantity ?? 100;
-  const total = Number.isInteger(configuredTotal) && configuredTotal > 0 ? configuredTotal : fallbackTotal;
-  const configuredPrice = Number.parseFloat(eventData.price);
-  const purchaseLimit = eventData.ticketFeatures.hasCapacityLimit
-    ? Math.max(1, Math.trunc(eventData.ticketFeatures.capacityLimit))
-    : undefined;
-  const ticketTiers = (eventData.ticketTiers ?? []).map((tier) => ({
-    id: tier.id,
-    name: tier.name.trim(),
-    description: tier.description.trim(),
-    price: Number.parseFloat(tier.price),
-    quantity: Number.parseInt(tier.quantity, 10),
-  }));
-
-  const input: PublishedEventInput = {
-    title: eventData.title.trim() || "Untitled event",
-    date,
-    time,
-    location: eventData.location.trim() || "Location to be announced",
-    fullAddress: eventData.location.trim() || "Location to be announced",
-    description: eventData.description.trim() || "More event details are coming soon.",
-    image: eventData.ticketDesign?.backgroundImage || defaultImage,
-    category: eventData.category || "Event",
-    total,
-    tags: [],
-    amenities: ["Secure digital ticket", "Vouch check-in"],
-    price: Number.isFinite(configuredPrice) && configuredPrice >= 0 ? configuredPrice : 0,
-    currency: eventData.currency || "USD",
-    purchaseLimitPerAccount: purchaseLimit,
-    ticketTiers: ticketTiers.length > 0 ? ticketTiers : undefined,
-  };
-
-  return createEvent(input);
+  const event = await api<CentralEvent>("/events/publish", {
+    title: eventData.title.trim(),
+    description: eventData.description.trim(),
+    category: categoryByName[eventData.category] ?? "other",
+    startsAt: new Date(eventData.date).toISOString(),
+    venueName: eventData.location.trim(),
+    coverImageUrl: eventData.ticketDesign?.backgroundImage || undefined,
+    totalCapacity: tiers.reduce((total, tier) => total + tier.totalSupply, 0),
+    tiers,
+    settings: eventData.ticketFeatures.hasCapacityLimit
+      ? { purchaseLimitPerAccount: eventData.ticketFeatures.capacityLimit }
+      : {},
+  });
+  return normalizeEvent(event);
 }
 
 export async function getPublishedEvents(): Promise<PublishedEventRecord[]> {
   const events: PublishedEventRecord[] = [];
   for (let page = 1; ; page++) {
-    const response = await api<PublishedEventRecord[] | {
+    const response = await api<{
       events: CentralEvent[];
       pagination: { totalPages: number };
     }>(`/events?limit=100&page=${page}`);
-    if (Array.isArray(response)) return response;
     events.push(...response.events.map(normalizeEvent));
     if (page >= response.pagination.totalPages) return events;
   }
 }
 
-export async function getPublishedEvent(
-  eventId: string,
-): Promise<PublishedEventRecord | null> {
+export async function getPublishedEvent(eventId: string): Promise<PublishedEventRecord | null> {
   try {
-    const event = await api<PublishedEventRecord | CentralEvent>("/events/" + encodeURIComponent(eventId));
+    const event = await api<CentralEvent>("/events/" + encodeURIComponent(eventId));
     return normalizeEvent(event);
-  } catch {
-    return null;
+  } catch (error) {
+    if (error instanceof Error && "status" in error && error.status === 404) return null;
+    throw error;
   }
+}
+
+export function eventCardDetails(event: PublishedEventRecord) {
+  return {
+    ...event,
+    date: [event.date, event.time].filter(Boolean).join(" • "),
+    price: event.ticketTiers?.length
+      ? new Intl.NumberFormat(undefined, { style: "currency", currency: event.currency }).format(event.price)
+      : "Tickets unavailable",
+  };
 }

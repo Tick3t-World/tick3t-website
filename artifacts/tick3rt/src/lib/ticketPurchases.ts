@@ -1,25 +1,12 @@
-import {
-  getEventPurchaseStatus,
-  purchaseTickets,
-  type EventPurchaseStatus,
-} from "@workspace/api-client-react";
+import { api } from "@/contexts/AuthContext";
 
-export function getPurchasedTicketStatus(
-  eventId: string,
-): Promise<EventPurchaseStatus> {
-  return getEventPurchaseStatus(eventId);
+export type EventPurchaseStatus = { purchasedQuantity: number; available: number };
+export type Checkout = { paymentId: string; redirectUrl?: string };
+
+export function getPurchasedTicketStatus(eventId: string) {
+  return api<EventPurchaseStatus>(`/events/${encodeURIComponent(eventId)}/purchase-status`);
 }
 
-export function recordTicketPurchase(
-  eventId: string,
-  quantity: number,
-  tierId?: string,
-): Promise<EventPurchaseStatus> {
-  if (!eventId || !Number.isInteger(quantity) || quantity < 1) {
-    return Promise.reject(
-      new Error("A valid event and ticket quantity are required."),
-    );
-  }
-
-  return purchaseTickets(eventId, { quantity, tierId });
+export function claimFreeTickets(eventId: string, ticketTierId: string, quantity: number, checkoutKey: string) {
+  return api<{ tickets: string[] }>(`/events/${encodeURIComponent(eventId)}/claim`, { ticketTierId, quantity, checkoutKey });
 }
