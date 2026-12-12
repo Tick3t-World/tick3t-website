@@ -16,6 +16,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useNavigate } from "react-router-dom";
 import { api, useAuth } from "@/contexts/AuthContext";
 import { useWaitlist } from "@/contexts/WaitlistContext";
+import SmileTicketCheckout from "@/components/SmileTicketCheckout";
 import { claimFreeTickets, getPurchasedTicketStatus } from "@/lib/ticketPurchases";
 import { getPublishedEvent, type PublishedEventRecord } from "@/lib/publishedEvents";
 
@@ -164,7 +165,7 @@ const EventDetails = ({ publishedEvent }: { publishedEvent: PublishedEventRecord
   };
 
   const totalPrice = (selectedTierData?.price ?? 0) * quantity;
-  const soldPercent = event.total > 0 ? ((event.total - event.available) / event.total) * 100 : 0;
+  const issuedPercent = event.total > 0 ? Math.min(100, event.attendees / event.total * 100) : 0;
 
   const whatsappShareUrl = `https://wa.me/?text=${encodeURIComponent(`🎉 Check out ${event.title} on ${event.date} at ${event.location}! Get tickets: ${window.location.href}`)}`;
 
@@ -192,9 +193,6 @@ const EventDetails = ({ publishedEvent }: { publishedEvent: PublishedEventRecord
     setIsBuying(true);
     try {
       if (!selectedTierData) return;
-      if (selectedTierData.price > 0) {
-        throw new Error("Paid checkout is currently unavailable for this event.");
-      }
       const request = `${selectedTierData.id}:${quantity}`;
       if (claimKey.current?.request !== request) claimKey.current = { request, key: crypto.randomUUID() };
       await claimFreeTickets(id, selectedTierData.id, quantity, claimKey.current.key);
@@ -467,6 +465,14 @@ const EventDetails = ({ publishedEvent }: { publishedEvent: PublishedEventRecord
                     <span className="text-2xl font-bold">${totalPrice.toFixed(2)}</span>
                   </div>
 
+                  <SmileTicketCheckout
+                    eventId={event.id}
+                    tierId={selectedTierData.id}
+                    quantity={quantity}
+                    canBuy={maxPurchaseQuantity > 0}
+                    paidTier={selectedTierData.price > 0}
+                  />
+
                   {/* Buy / Waitlist CTA */}
                   {event.available === 0 ? (
                     resaleAvailable > 0 ? (
@@ -505,7 +511,7 @@ const EventDetails = ({ publishedEvent }: { publishedEvent: PublishedEventRecord
                         Join the waitlist{waitlistCount > 0 ? ` · ${waitlistCount.toLocaleString()} waiting` : ""}
                       </Button>
                     )
-                  ) : (
+                  ) : selectedTierData.price === 0 && (
                     /* ── Tickets available ── */
                     <Button
                       className="w-full h-12 text-base font-semibold"
@@ -573,11 +579,11 @@ const EventDetails = ({ publishedEvent }: { publishedEvent: PublishedEventRecord
                   {/* Availability bar */}
                   <div className="space-y-2">
                     <div className="flex justify-between text-xs text-muted-foreground">
-                      <span>{event.total - event.available} sold</span>
+                      <span>{event.attendees} issued</span>
                       <span>{event.available} remaining</span>
                     </div>
                     <div className="w-full bg-secondary rounded-full h-2">
-                      <div className="bg-primary h-2 rounded-full transition-all" style={{ width: `${soldPercent}%` }} />
+                      <div className="bg-primary h-2 rounded-full transition-all" style={{ width: `${issuedPercent}%` }} />
                     </div>
                   </div>
 
