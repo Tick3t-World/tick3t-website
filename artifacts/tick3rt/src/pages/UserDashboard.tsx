@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { api, merchantArtworkUpload, useAuth } from "@/contexts/AuthContext";
 import { useFollow } from "@/contexts/FollowContext";
+import PartyAnimals from "@/components/PartyAnimals";
 import { useWaitlist } from "@/contexts/WaitlistContext";
 import { useToast } from "@/hooks/use-toast";
 import FollowButton from "@/components/FollowButton";
@@ -250,6 +251,8 @@ const UserDashboard = () => {
             )}
           </DialogContent>
         </Dialog>
+
+        <PartyAnimals />
 
         {/* ── Waitlist ───────────────────────────────────────────────── */}
         <div className="mb-8">
