@@ -20,6 +20,11 @@ if (Number.isNaN(port) || port <= 0) {
 }
 
 const basePath = process.env.BASE_PATH || '/';
+const apiProxy = {
+  '/api': {
+    target: process.env.TICK3T_WEB_GATEWAY_URL || 'http://localhost:8080',
+  },
+};
 
 if (!basePath) {
   throw new Error(
@@ -72,15 +77,12 @@ export default defineConfig({
     fs: {
       strict: true,
     },
-    proxy: {
-      '/api': {
-        target: 'http://localhost:8080',
-      },
-    },
+    proxy: apiProxy,
   },
   preview: {
     port,
     host: '0.0.0.0',
     allowedHosts: true,
+    proxy: apiProxy,
   },
 });

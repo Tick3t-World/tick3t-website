@@ -33,6 +33,7 @@ interface AuthContextProps {
   signIn: (email: string, password: string, role?: AppRole) => Promise<{ error: string | null }>;
   signUp: (input: SignUpInput) => Promise<{ error: string | null; needsConfirmation: boolean }>;
   signInWithOAuth: (provider: "google" | "apple") => Promise<{ error: string | null }>;
+  exchangeOAuthCode: (code: string) => Promise<void>;
   requestPasswordReset: (email: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   login: (email: string, password: string) => Promise<boolean>;
@@ -97,7 +98,7 @@ function mapUser(u: ServerUser): ProfileShape {
   return { id: u.id, email: u.email, name: u.profile?.displayName || u.email, profilePicture: u.profile?.avatarUrl || "", role, isOrganizer: role !== "user", isAdmin: role === "admin", isVerified: !!u.emailVerifiedAt };
 }
 export async function api<T>(path: string, body?: unknown): Promise<T> {
-  const accessToken = path.startsWith("/auth/") ? tokens?.accessToken : await getAccessToken();
+  const accessToken = !path.startsWith("/auth/") || path === "/auth/resend-verification" ? await getAccessToken() : null;
   const res = await fetch("/api" + path, { credentials: "same-origin", cache: "no-store", method: body === undefined ? "GET" : "POST", headers: { ...(body === undefined ? {} : {"Content-Type":"application/json"}), ...(accessToken ? {Authorization: "Bearer " + accessToken} : {}) }, ...(body === undefined ? {} : {body: JSON.stringify(body)}) });
   if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error || "Request failed"); }
   return res.json();
@@ -175,7 +176,20 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   const signInWithOAuth: AuthContextProps["signInWithOAuth"] = async (provider) => {
+    if (provider === "google") {
+      window.location.assign("/api/auth/web/google");
+      return { error: null };
+    }
     return { error: `${provider} sign-in is not available yet` };
+  };
+
+  const exchangeOAuthCode = async (code: string) => {
+    if (refreshInFlight) await refreshInFlight.catch(() => {});
+    const result = await withSessionLock(() => api<Tokens>("/auth/web/exchange", { code }));
+    sessionEpoch++;
+    tokens = result;
+    persist(mapUser(await api<ServerUser>("/users/me")));
+    notifySessionChange();
   };
 
   const requestPasswordReset = async (email: string) => { try { await api("/auth/forgot-password", {email}); return {error: null}; } catch (error) { return {error: errorMessage(error)}; } };
@@ -219,6 +233,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     signIn,
     signUp,
     signInWithOAuth,
+    exchangeOAuthCode,
     requestPasswordReset,
     signOut,
     login,

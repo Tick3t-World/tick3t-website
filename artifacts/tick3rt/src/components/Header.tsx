@@ -409,6 +409,11 @@ const Header = () => {
                         Account
                       </div>
                       <div className="space-y-1">
+                        {!user.isVerified && (
+                          <Link to="/verify-email" onClick={() => setIsOpen(false)} className="block rounded-lg px-3 py-2.5 text-sm font-medium hover:bg-muted">
+                            Verify email
+                          </Link>
+                        )}
                         {!isOrganizer && (
                           <Link
                             to={dashboardLink}
