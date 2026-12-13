@@ -51,7 +51,8 @@ const Vault = () => {
     ticketCode: string; listing: { id: string; askingPrice: number; status: string } | null;
   };
   const [owned, setOwned] = useState<{ userId: string; tickets: ServerTicket[] } | null>(null);
-  const [balance, setBalance] = useState<{ userId: string; available: number; earned: number; currency: string } | null>(null);
+  const [balance, setBalance] = useState<{ userId: string; available: number; earned: number; pending?: number; currency: string } | null>(null);
+  const [requestingPayout, setRequestingPayout] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [revision, setRevision] = useState(0);
   useEffect(() => {
@@ -59,6 +60,7 @@ const Vault = () => {
     let active = true;
     const userId = user.id;
     setLoadError(false);
+    setBalance(null);
     async function load() {
       const tickets: ServerTicket[] = [];
       for (let page = 1; ; page++) {
@@ -70,7 +72,7 @@ const Vault = () => {
       setOwned({ userId, tickets });
     }
     if (!payoutsOpen) load().catch(() => { if (active) setLoadError(true); });
-    api<{ available: number; earned: number; currency: string }>("/account/balance")
+    api<{ available: number; earned: number; pending?: number; currency: string }>("/account/balance")
       .then(value => { if (active) setBalance({ userId, ...value }); })
       .catch(() => { if (active) setLoadError(true); });
     return () => { active = false; };
@@ -105,7 +107,7 @@ const Vault = () => {
   const accountBalance = balance && balance.userId === user?.id ? balance : null;
   const resaleStats = {
     totalEarnings: accountBalance?.earned,
-    pendingPayout: accountBalance?.available ?? 0,
+    available: accountBalance?.available,
     activeListing: resaleListings.length,
   };
 
@@ -142,15 +144,23 @@ const Vault = () => {
   };
 
   const handleWithdraw = async () => {
-    if (!accountBalance || accountBalance.available <= 0) return;
+    if (requestingPayout || !accountBalance || accountBalance.available <= 0) return;
     const notes = window.prompt("Enter the bank account details for your payout request");
     if (!notes?.trim()) return;
+    if (notes.trim().length < 5 || notes.trim().length > 500) {
+      toast({ title: "Enter bank details between 5 and 500 characters", variant: "destructive" });
+      return;
+    }
+    setRequestingPayout(true);
     try {
       await api("/account/payouts", { amount: accountBalance.available, method: "bank_transfer", notes: notes.trim() });
       setRevision(current => current + 1);
+      setBalance(null);
       toast({ title: "Payout request submitted" });
     } catch (error) {
       toast({ title: "Could not request the payout", description: error instanceof Error ? error.message : undefined, variant: "destructive" });
+    } finally {
+      setRequestingPayout(false);
     }
   };
 
@@ -206,10 +216,11 @@ const Vault = () => {
     return <div className="min-h-screen bg-background"><Header />
       <main className="container mx-auto space-y-4 px-4 py-8">
         <h1 className="text-2xl font-bold">Payout requests</h1>
-        {loadError && <p role="alert">Payout balance could not be loaded.</p>}
+        {loadError && <p role="alert">Payout balance could not be loaded. <Button variant="outline" size="sm" onClick={() => setRevision(r => r + 1)}>Retry</Button></p>}
         {accountBalance && <>
           <p>{accountBalance.currency} {accountBalance.available.toFixed(2)} available</p>
-          <Button disabled={accountBalance.available <= 0} onClick={() => void handleWithdraw()}>Request bank payout</Button>
+          {accountBalance.pending != null && <p>{accountBalance.currency} {accountBalance.pending.toFixed(2)} pending</p>}
+          <Button disabled={requestingPayout || accountBalance.available <= 0} onClick={() => void handleWithdraw()}>Request bank payout</Button>
         </>}
         <Button asChild variant="outline"><Link to="/vault">Back to Vault</Link></Button>
       </main><Footer />
@@ -230,7 +241,7 @@ const Vault = () => {
   return (
     <div className="min-h-screen bg-background">
       <Header />
-      {loadError && <p role="alert" className="container py-3">Some Vault information could not be loaded.</p>}
+      {loadError && <p role="alert" className="container py-3">Some Vault information could not be loaded. <Button variant="outline" size="sm" onClick={() => setRevision(r => r + 1)}>Retry</Button></p>}
 
       <main className="container mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {/* Page heading */}
@@ -248,10 +259,10 @@ const Vault = () => {
         <div className="mb-6 rounded-2xl border border-border/60 bg-card/60 backdrop-blur-sm overflow-hidden">
           <div className="grid grid-cols-4 divide-x divide-border/60">
             {[
-              { icon: Archive,    value: myTickets.length.toString(),          label: "Items",   iconBg: "bg-violet-500/10", color: "text-violet-500" },
+              { icon: Archive,    value: owned?.userId === user?.id ? myTickets.length.toString() : "—",          label: "Items",   iconBg: "bg-violet-500/10", color: "text-violet-500" },
               { icon: DollarSign, value: resaleStats.totalEarnings == null ? "—" : `$${resaleStats.totalEarnings.toFixed(2)}`,       label: "Earned",  iconBg: "bg-emerald-500/10", color: "text-emerald-500" },
-              { icon: TrendingUp, value: `$${resaleStats.pendingPayout}`,       label: "Available", iconBg: "bg-orange-500/10", color: "text-orange-500" },
-              { icon: Tag,        value: resaleStats.activeListing.toString(),  label: "Listed",  iconBg: "bg-blue-500/10",   color: "text-blue-500"   },
+              { icon: TrendingUp, value: resaleStats.available == null ? "—" : `$${resaleStats.available.toFixed(2)}`,       label: "Available", iconBg: "bg-orange-500/10", color: "text-orange-500" },
+              { icon: Tag,        value: owned?.userId === user?.id ? resaleStats.activeListing.toString() : "—",  label: "Listed",  iconBg: "bg-blue-500/10",   color: "text-blue-500"   },
             ].map((s) => (
               <div key={s.label} className="flex flex-col items-center justify-center gap-2 p-5">
                 <div className={`flex h-9 w-9 items-center justify-center rounded-full ${s.iconBg}`}>
@@ -453,14 +464,17 @@ const Vault = () => {
           {/* ── Resale tab ── */}
           <TabsContent value="resale" className="space-y-6">
             {/* Withdraw */}
-            {resaleStats.pendingPayout > 0 && (
+            {accountBalance?.pending != null && <p className="text-sm text-muted-foreground">
+              {accountBalance.currency} {accountBalance.pending.toFixed(2)} pending payout
+            </p>}
+            {resaleStats.available != null && resaleStats.available > 0 && (
               <Card className="border-green-200 dark:border-green-900 bg-green-50/50 dark:bg-green-950/20">
                 <CardContent className="p-4 flex items-center justify-between">
                   <div>
                     <p className="font-semibold text-sm">Ready to withdraw</p>
-                    <p className="text-xs text-muted-foreground">${resaleStats.pendingPayout} available for payout</p>
+                    <p className="text-xs text-muted-foreground">${resaleStats.available.toFixed(2)} available for payout</p>
                   </div>
-                  <Button size="sm" onClick={handleWithdraw} className="bg-green-600 hover:bg-green-700">
+                  <Button size="sm" disabled={requestingPayout} onClick={handleWithdraw} className="bg-green-600 hover:bg-green-700">
                     <Wallet className="h-3 w-3 mr-1" /> Withdraw
                   </Button>
                 </CardContent>
