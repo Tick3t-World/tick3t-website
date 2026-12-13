@@ -33,7 +33,8 @@ const Vault = () => {
   const payoutsOpen=params.get("section")==="payouts";
   const { toast } = useToast();
 
-  const [admissionQr, setAdmissionQr] = useState<{ userId: string; dataUrl: string }>();
+  const [admissionQr, setAdmissionQr] = useState<{ userId: string; ticketId: string; dataUrl: string; appleWalletAvailable?: boolean }>();
+  const [walletBusy, setWalletBusy] = useState(false);
   const [vaultSearch, setVaultSearch] = useState("");
   const [vaultStatus, setVaultStatus] = useState<"all" | "valid" | "used">("all");
   const [vaultSort, setVaultSort] = useState<"date-desc" | "date-asc" | "price-desc" | "price-asc" | "name">("date-desc");
@@ -145,12 +146,25 @@ const Vault = () => {
   const showQr = async (ticketId: string) => {
     if (!user) return;
     try {
-      const result = await api<{ dataUrl: string }>(`/tickets/${encodeURIComponent(ticketId)}/qr`);
-      setAdmissionQr({ userId: user.id, dataUrl: result.dataUrl });
+      const result = await api<{ dataUrl: string; appleWalletAvailable?: boolean }>(`/tickets/${encodeURIComponent(ticketId)}/qr`);
+      setAdmissionQr({ userId: user.id, ticketId, ...result });
     } catch {
       toast({ title: "Admission QR could not be loaded", variant: "destructive" });
     }
   };
+
+  async function addToAppleWallet() {
+    if (!user || admissionQr?.userId !== user.id || walletBusy) return;
+    setWalletBusy(true);
+    try {
+      const pass = await api<{ url: string }>(`/tickets/${encodeURIComponent(admissionQr.ticketId)}/wallet/apple`, {});
+      window.location.assign(pass.url);
+    } catch (error) {
+      toast({ title: "Could not open Apple Wallet pass", description: error instanceof Error ? error.message : undefined, variant: "destructive" });
+    } finally {
+      setWalletBusy(false);
+    }
+  }
 
   const visibleVaultTickets = [...myTickets]
     .filter((t) => vaultCategory === "all" || t.category === vaultCategory)
@@ -476,7 +490,7 @@ const Vault = () => {
                 <div>
                   <p className="font-medium text-sm">Secure Resale</p>
                   <p className="text-xs text-muted-foreground">
-                    All resales are verified on the TON blockchain. Buyers get authentic NFT tickets with full ownership transfer.
+                    Tick3t verifies payment before transferring a resale ticket and updates its admission QR for the new owner.
                   </p>
                 </div>
               </CardContent>
@@ -489,6 +503,8 @@ const Vault = () => {
         <DialogContent>
           <DialogTitle>Admission QR</DialogTitle>
           {admissionQr?.userId === user?.id && <img className="mx-auto w-56" src={admissionQr?.dataUrl} alt="Ticket admission QR code" />}
+          {admissionQr?.userId === user?.id && admissionQr?.appleWalletAvailable &&
+            <Button disabled={walletBusy} onClick={() => void addToAppleWallet()}>Add to Apple Wallet</Button>}
         </DialogContent>
       </Dialog>
       <Footer />
