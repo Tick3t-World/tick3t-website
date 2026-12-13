@@ -1,3 +1,4 @@
+import { listingDeadline, useListingClock } from "@/hooks/useListingClock";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
@@ -13,6 +14,7 @@ import { api, useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 
 type Listing = {
+  expiresAt?: string | null; eventStartsAt?: string | null; createdAt?: string;
   id: string; eventId: string; eventTitle: string; eventDate: string; eventTime: string;
   eventLocation: string; eventCity: string | null; eventCategory: string; eventImage: string | null;
   tierName: string | null; resalePrice: number; seller: string | null; sellerId: string;
@@ -52,7 +54,7 @@ export default function Marketplace() {
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const { data, isPending, isError, refetch } = useQuery({ queryKey: ["ticket-marketplace"], queryFn: getListings });
+  const { data, isPending, isError, refetch } = useQuery({ queryKey: ["ticket-marketplace"], queryFn: getListings, refetchInterval: 30_000, refetchOnWindowFocus: "always" });
   const { data: availability } = useQuery({
     queryKey: ["smilepay-availability"], queryFn: () => api<{ sandbox: boolean }>("/payments/smilepay/availability"),
     staleTime: 60000,
@@ -78,7 +80,17 @@ export default function Marketplace() {
     sandboxPanel.current?.scrollIntoView({ block: "start" });
   }
 
-  const rows = useMemo(() => (data ?? []).filter(row => !event || row.eventId === event), [data, event]);
+  const now = useListingClock(data ?? []);
+  const rows = useMemo(() => (data ?? []).filter(row =>
+    listingDeadline(row) > now && (!event || row.eventId === event)), [data, event, now]);
+  useEffect(() => {
+    if (offer && !busy && !rows.some(row => row.id === offer.id && row.createdAt === offer.createdAt)) {
+      setOffer(undefined);
+      toast({ title: "This listing is no longer available." });
+    }
+    if (buyTarget && !buyTarget.offerId && !rows.some(row =>
+      row.id === buyTarget.id && row.resalePrice === buyTarget.resalePrice)) setBuyTarget(undefined);
+  }, [rows, offer, busy, buyTarget, toast]);
   const categories = [...new Set(rows.map(row => row.eventCategory).filter(Boolean))];
   const locations = [...new Set(rows.map(row => row.eventCity || row.eventLocation).filter(Boolean))];
   const filtered = rows.filter(row =>

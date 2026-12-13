@@ -1,3 +1,4 @@
+import { listingDeadline, useListingClock } from "@/hooks/useListingClock";
 import { GiftPass as Gift } from "../components/Tick3tIcons";
 import { useState, useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -48,7 +49,7 @@ const Vault = () => {
     eventLocation: string | null; eventStartsAt: string | null; tierName: string | null;
     status: string; category: VaultCategory; purchasePrice: number | null; currency: string | null;
     transferUnlockAt?: string | null; vaultStatus?: string;
-    ticketCode: string; listing: { id: string; askingPrice: number; status: string } | null;
+    ticketCode: string; listing: { expiresAt?: string | null; id: string; askingPrice: number; status: string } | null;
   };
   const [owned, setOwned] = useState<{ userId: string; tickets: ServerTicket[] } | null>(null);
   const [balance, setBalance] = useState<{ userId: string; available: number; earned: number; pending?: number; currency: string } | null>(null);
@@ -60,7 +61,6 @@ const Vault = () => {
     let active = true;
     const userId = user.id;
     setLoadError(false);
-    setBalance(null);
     async function load() {
       const tickets: ServerTicket[] = [];
       for (let page = 1; ; page++) {
@@ -74,9 +74,20 @@ const Vault = () => {
     if (!payoutsOpen) load().catch(() => { if (active) setLoadError(true); });
     api<{ available: number; earned: number; pending?: number; currency: string }>("/account/balance")
       .then(value => { if (active) setBalance({ userId, ...value }); })
-      .catch(() => { if (active) setLoadError(true); });
+      .catch(() => { if (active) { setBalance(null); setLoadError(true); } });
     return () => { active = false; };
   }, [user?.id, giftsOpen, isOrganizer, payoutsOpen, revision]);
+
+  const now = useListingClock((owned?.tickets ?? []).map(t => ({
+    eventStartsAt: t.eventStartsAt, expiresAt: t.listing?.status === "active" ? t.listing.expiresAt : null,
+  })));
+  useEffect(() => {
+    if (!user || giftsOpen || payoutsOpen || isOrganizer) return;
+    const refresh = () => { if (!document.hidden) setRevision(r => r + 1); };
+    const timer = window.setInterval(refresh, 30_000);
+    window.addEventListener("focus", refresh);
+    return () => { window.clearInterval(timer); window.removeEventListener("focus", refresh); };
+  }, [user?.id, giftsOpen, payoutsOpen, isOrganizer]);
 
   const myTickets = (owned && owned.userId === user?.id ? owned.tickets : []).map(ticket => ({
     id: ticket.id,
@@ -96,19 +107,21 @@ const Vault = () => {
     sortDate: ticket.eventStartsAt ?? "",
     price: ticket.purchasePrice ?? 0,
     currency: ticket.currency ?? "USD",
-    listing: ticket.listing,
+    beforeStart: listingDeadline(ticket) > now,
+    listing: ticket.listing?.status === "active" &&
+      listingDeadline({ ...ticket.listing, eventStartsAt: ticket.eventStartsAt }) <= now ? null : ticket.listing,
     subtitle: undefined as string | undefined,
     meta: undefined as string | undefined,
   }));
-  const resaleListings = myTickets.flatMap(ticket => ticket.listing?.status === "active" ? [{
+  const resaleListings = myTickets.flatMap(ticket => ticket.listing && ["active", "reserved"].includes(ticket.listing.status) ? [{
     id: ticket.listing.id, title: ticket.title, date: ticket.date, location: ticket.location,
-    originalPrice: ticket.price, askingPrice: Number(ticket.listing.askingPrice), status: "listed",
+    originalPrice: ticket.price, askingPrice: Number(ticket.listing.askingPrice), status: ticket.listing.status === "reserved" ? "reserved" : "listed",
   }] : []);
   const accountBalance = balance && balance.userId === user?.id ? balance : null;
   const resaleStats = {
     totalEarnings: accountBalance?.earned,
     available: accountBalance?.available,
-    activeListing: resaleListings.length,
+    activeListing: resaleListings.filter(row => row.status === "listed").length,
   };
 
   const handleListForResale = async (ticketId: string) => {
@@ -330,7 +343,7 @@ const Vault = () => {
                   {visibleVaultTickets.map((ticket) => {
                     const catMeta = CATEGORY_META[ticket.category];
                     const CatIcon = catMeta.icon;
-                    const isTransferable = ticket.category !== "course" && ticket.category !== "badge" && !["active", "reserved"].includes(ticket.listing?.status ?? "");
+                    const isTransferable = ticket.beforeStart && ticket.category !== "course" && ticket.category !== "badge" && !["active", "reserved"].includes(ticket.listing?.status ?? "");
                     const isConcert = ticket.category === "concert";
 
                     return (
@@ -495,8 +508,8 @@ const Vault = () => {
                     <div>
                       <div className="flex items-center gap-2 mb-1">
                         <h3 className="font-semibold text-sm">{listing.title}</h3>
-                        <Badge className={`text-[10px] ${listing.status === "sold" ? "bg-green-100 text-green-700 border-green-200" : "bg-amber-100 text-amber-700 border-amber-200"}`}>
-                          {listing.status === "sold" ? "✓ Sold" : "Listed"}
+                        <Badge className={`text-[10px] ${listing.status === "reserved" ? "bg-blue-100 text-blue-700 border-blue-200" : "bg-amber-100 text-amber-700 border-amber-200"}`}>
+                          {listing.status === "reserved" ? "Reserved" : "Listed"}
                         </Badge>
                       </div>
                       <div className="flex gap-3 text-xs text-muted-foreground">
