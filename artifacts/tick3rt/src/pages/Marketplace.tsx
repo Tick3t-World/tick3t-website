@@ -1,9 +1,9 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
-import SmileResaleCheckout from "@/components/SmileResaleCheckout";
+import SmileResaleCheckout, { type ResaleSelection } from "@/components/SmileResaleCheckout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -17,6 +17,12 @@ type Listing = {
   eventLocation: string; eventCity: string | null; eventCategory: string; eventImage: string | null;
   tierName: string | null; resalePrice: number; seller: string | null; sellerId: string;
   sellerVerified: boolean; currency: string; sandboxResaleEligible?: boolean;
+};
+
+type Offer = {
+  id: string; listingId: string; eventTitle: string; amount: string; currency: string; note: string | null;
+  direction: "sent" | "received"; status: string;
+  canAccept: boolean; canReject: boolean; canRelease: boolean; canPay: boolean;
 };
 
 const money = (amount: number, currency: string) =>
@@ -40,7 +46,8 @@ export default function Marketplace() {
   const [location, setLocation] = useState("");
   const [category, setCategory] = useState("");
   const [layout, setLayout] = useState("grid");
-  const [buyTarget, setBuyTarget] = useState<Listing>();
+  const [buyTarget, setBuyTarget] = useState<ResaleSelection>();
+  const [responding, setResponding] = useState(false);
   const [offer, setOffer] = useState<Listing>();
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
@@ -50,10 +57,23 @@ export default function Marketplace() {
     queryKey: ["smilepay-availability"], queryFn: () => api<{ sandbox: boolean }>("/payments/smilepay/availability"),
     staleTime: 60000,
   });
-  const refreshListings = useCallback(() => void refetch(), [refetch]);
+  const { data: offerData, isError: offersError, refetch: refetchOffers } = useQuery({
+    queryKey: ["marketplace-offers", user?.id],
+    queryFn: () => api<{ offers: Offer[] }>("/marketplace/offers/mine"),
+    enabled: !!user,
+    refetchInterval: 30_000,
+  });
+  const refreshMarketplace = useCallback(() => {
+    void refetch();
+    void refetchOffers();
+  }, [refetch, refetchOffers]);
+  useEffect(() => {
+    setBuyTarget(undefined);
+    setOffer(undefined);
+  }, [user?.id]);
   const sandboxPanel = useRef<HTMLDivElement>(null);
 
-  function selectForPurchase(row: Listing) {
+  function selectForPurchase(row: ResaleSelection) {
     setBuyTarget(row);
     sandboxPanel.current?.scrollIntoView({ block: "start" });
   }
@@ -75,10 +95,28 @@ export default function Marketplace() {
       await api(`/marketplace/${encodeURIComponent(offer.id)}/offer`, { offerAmount: Number(amount), note: note.trim() || undefined });
       toast({ title: "Offer sent" });
       setOffer(undefined);
+      void refetchOffers();
     } catch (error) {
       toast({ title: "Could not send offer", description: error instanceof Error ? error.message : undefined, variant: "destructive" });
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function respond(row: Offer, action: "accept" | "reject" | "release") {
+    setResponding(true);
+    try {
+      const id = encodeURIComponent(row.id);
+      if (action === "reject") {
+        await api(`/marketplace/${encodeURIComponent(row.listingId)}/offers/${id}`, { action }, "PATCH");
+      } else {
+        await api(`/payments/smilepay/offers/${id}/${action}`, {});
+      }
+    } catch (error) {
+      toast({ title: "Could not update offer", description: error instanceof Error ? error.message : undefined, variant: "destructive" });
+    } finally {
+      refreshMarketplace();
+      setResponding(false);
     }
   }
 
@@ -91,8 +129,31 @@ export default function Marketplace() {
           <Button asChild variant="outline"><Link to="/marketplace/gift-cards-vouchers">Gift cards and vouchers</Link></Button>
         </div>
         {user && availability?.sandbox && <div ref={sandboxPanel}>
-          <SmileResaleCheckout key={user.id} userId={user.id} selected={buyTarget} onChanged={refreshListings} />
+          <SmileResaleCheckout key={user.id} userId={user.id} selected={buyTarget?.offerId && !offerData?.offers.some(row => row.id === buyTarget.offerId && row.canPay) ? undefined : buyTarget} onChanged={refreshMarketplace} />
         </div>}
+        {user && (offersError || !!offerData?.offers.length) && (
+          <Card><CardContent className="space-y-3 p-4">
+            <details>
+              <summary className="cursor-pointer font-semibold">My offers</summary>
+              {offersError && <p role="alert">Could not load offers. <Button variant="link" onClick={() => void refetchOffers()}>Retry</Button></p>}
+              <ul className="mt-3 max-h-96 space-y-3 overflow-y-auto">
+                {offerData?.offers.map(row => <li key={row.id} className="space-y-2 rounded-md border p-3">
+                  <p className="font-medium">{row.eventTitle} · {money(Number(row.amount), row.currency)}</p>
+                  <p className="text-sm capitalize text-muted-foreground">{row.direction} · {row.status.replaceAll("_", " ")}</p>
+                  {row.note && <p className="break-words text-sm">{row.note}</p>}
+                  <div className="flex flex-wrap gap-2">
+                    {availability?.sandbox && row.canAccept && <Button disabled={responding} onClick={() => void respond(row, "accept")}>Accept offer</Button>}
+                    {row.canReject && <Button variant="outline" disabled={responding} onClick={() => void respond(row, "reject")}>Reject offer</Button>}
+                    {row.canRelease && <Button variant="outline" disabled={responding} onClick={() => void respond(row, "release")}>Release reservation</Button>}
+                    {availability?.sandbox && row.canPay && <Button onClick={() => selectForPurchase({
+                      id: row.listingId, eventTitle: row.eventTitle, currency: row.currency, resalePrice: Number(row.amount), offerId: row.id,
+                    })}>Review accepted offer</Button>}
+                  </div>
+                </li>)}
+              </ul>
+            </details>
+          </CardContent></Card>
+        )}
         <div className="flex flex-wrap items-center gap-3">
           <Input className="max-w-sm" type="search" aria-label="Search listings" placeholder="Search events, venues or sellers" value={search} onChange={e => setSearch(e.target.value)} />
           <select className="rounded-md border bg-background p-2 text-sm" aria-label="Category" value={category} onChange={e => setCategory(e.target.value)}>
@@ -117,9 +178,9 @@ export default function Marketplace() {
                 <p className="text-sm text-muted-foreground">{[row.tierName, row.eventDate, row.eventLocation].filter(Boolean).join(" · ")}</p>
                 <p className="font-semibold">{money(row.resalePrice, row.currency)}</p>
                 {row.seller && <p className="text-sm text-muted-foreground">Listed by {row.seller}{row.sellerVerified ? " · Verified organizer" : ""}</p>}
-                {user?.id === row.sellerId ? <Button asChild variant="outline"><Link to="/vault">Manage listing</Link></Button> : user ? (
+                {user?.id === row.sellerId ? <Button asChild variant="outline"><Link to="/vault">Manage listing</Link></Button> : availability?.sandbox && row.sandboxResaleEligible && (user ? (
                   <Button variant="outline" onClick={() => { setOffer(row); setAmount(""); setNote(""); }}>Make an offer</Button>
-                ) : <Button asChild variant="outline"><Link to="/auth">Sign in to make an offer</Link></Button>}
+                ) : <Button asChild variant="outline"><Link to="/auth">Sign in to make an offer</Link></Button>)}
                 {availability?.sandbox && row.sandboxResaleEligible && row.sellerId !== user?.id && (user
                   ? <Button onClick={() => selectForPurchase(row)}>Buy in sandbox</Button>
                   : <Button asChild><Link to="/auth">Sign in to buy</Link></Button>)}

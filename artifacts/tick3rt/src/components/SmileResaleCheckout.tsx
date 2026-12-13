@@ -7,9 +7,18 @@ import { api } from "@/contexts/AuthContext";
 
 const path = "/payments/smilepay/resale";
 
+export interface ResaleSelection {
+  id: string;
+  eventTitle: string;
+  resalePrice: number;
+  currency: string;
+  offerId?: string;
+}
+
 interface Checkout {
   paymentId: string;
   listingId: string;
+  offerId: string | null;
   eventTitle: string;
   status: "pending" | "completed" | "failed" | "reconciliation_required";
   amount: string;
@@ -19,7 +28,7 @@ interface Checkout {
 
 export default function SmileResaleCheckout({ userId, selected, onChanged }: {
   userId: string;
-  selected?: { id: string; eventTitle: string; resalePrice: number; currency: string };
+  selected?: ResaleSelection;
   onChanged: () => void;
 }) {
   const [params] = useSearchParams();
@@ -27,7 +36,7 @@ export default function SmileResaleCheckout({ userId, selected, onChanged }: {
   const [last, setLast] = useState<Checkout>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const attempt = useRef<{ listingId: string; key: string } | undefined>(undefined);
+  const attempt = useRef<{ scope: string; key: string } | undefined>(undefined);
   const active = useQuery({
     queryKey: ["smile-resale-checkouts", userId],
     queryFn: () => api<{ checkouts: Checkout[] }>(path),
@@ -51,7 +60,7 @@ export default function SmileResaleCheckout({ userId, selected, onChanged }: {
 
   const checkouts = (active.data?.checkouts ?? []).filter(item => item.paymentId !== last?.paymentId);
   if (last) checkouts.unshift(last);
-  const activeSelection = checkouts.some(item => item.listingId === selected?.id &&
+  const activeSelection = checkouts.some(item => item.listingId === selected?.id && (item.offerId ?? undefined) === selected?.offerId &&
     ["pending", "reconciliation_required", "completed"].includes(item.status));
 
   async function execute(operation: () => Promise<Checkout>, openHosted = false) {
@@ -82,9 +91,10 @@ export default function SmileResaleCheckout({ userId, selected, onChanged }: {
     {selected && !activeSelection && <div className="space-y-2">
       <p className="text-sm">{selected.eventTitle} · {selected.currency} {selected.resalePrice.toFixed(2)}</p>
       <Button disabled={busy} onClick={() => {
-        if (attempt.current?.listingId !== selected.id) attempt.current = { listingId: selected.id, key: crypto.randomUUID() };
+        const scope = selected.offerId ?? selected.id;
+        if (attempt.current?.scope !== scope) attempt.current = { scope, key: crypto.randomUUID() };
         void execute(() => api<Checkout>(path, {
-          listingId: selected.id, priceMinor: Math.round(selected.resalePrice * 100), checkoutKey: attempt.current!.key,
+          listingId: selected.id, offerId: selected.offerId, priceMinor: Math.round(selected.resalePrice * 100), checkoutKey: attempt.current!.key,
         }), true);
       }}>Pay in sandbox</Button>
     </div>}
