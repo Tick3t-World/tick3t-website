@@ -139,7 +139,7 @@ const TicketDesignStep = ({ eventData, design, onDesignChange, uploading, setUpl
     const id = `layer-${Date.now()}`;
     const newLayer = {
       id, type,
-      content: type === "text" ? "New Text" : type === "background" ? "#3b82f6" : "",
+      content: type === "background" ? "#3b82f6" : "",
       position: { x: 10, y: 10 }, size: { width: 50, height: 20 }, zIndex: layers.length + 1,
       style: { color: "#ffffff", fontSize: 16, opacity: 1, rotation: 0 },
     };
@@ -286,6 +286,7 @@ const TicketDesignStep = ({ eventData, design, onDesignChange, uploading, setUpl
           {/* Template gallery */}
           {designTab === "templates" && (
             <TicketTemplateGallery
+              title={eventData.title} date={eventData.date ? new Date(eventData.date).toLocaleString() : ""} location={eventData.location}
               onSelectTemplate={handleSelectTemplate}
               selectedTemplateId={design?.templateId}
             />
@@ -318,7 +319,7 @@ const TicketDesignStep = ({ eventData, design, onDesignChange, uploading, setUpl
                         </div>
                       )}
                       <div className="p-2.5 pb-0">
-                        <PreviewComp design={design} />
+                        <PreviewComp design={design} title={eventData.title} date={eventData.date ? new Date(eventData.date).toLocaleString() : ""} location={eventData.location} />
                       </div>
                       <div className="p-3 pt-2">
                         <div className="font-semibold text-sm">{layout.name}</div>

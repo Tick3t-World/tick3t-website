@@ -109,7 +109,7 @@ const EventReviewStep = ({
             </h3>
             <div className="text-sm">
               <span className="text-muted-foreground">Template:</span>
-              <p className="font-medium">{ticketDesign.templateName || ticketDesign.customLayout || 'Custom Design'}</p>
+              <p className="font-medium">{ticketDesign.templateName || ticketDesign.customLayout || 'Standard ticket'}</p>
               {ticketDesign.backgroundImage && (
                 <p className="text-muted-foreground text-xs mt-1">Custom background image applied</p>
               )}

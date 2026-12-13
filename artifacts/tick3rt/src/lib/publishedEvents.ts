@@ -92,6 +92,7 @@ export interface PublishableEventData {
     price: string;
     quantity: string;
   }>;
+  ticketArtwork?: string;
   ticketDesign?: {
     backgroundImage?: string;
   };
@@ -117,6 +118,7 @@ export async function publishEvent(eventData: PublishableEventData): Promise<Pub
     category: categoryByName[eventData.category] ?? "other",
     startsAt: new Date(eventData.date).toISOString(),
     venueName: eventData.location.trim(),
+    ticketDesign: eventData.ticketArtwork ? { artwork: eventData.ticketArtwork, design: eventData.ticketDesign } : undefined,
     coverImageUrl: eventData.ticketDesign?.backgroundImage || undefined,
     totalCapacity: tiers.reduce((total, tier) => total + tier.totalSupply, 0),
     tiers,

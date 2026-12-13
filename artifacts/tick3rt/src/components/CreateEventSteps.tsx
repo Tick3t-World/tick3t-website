@@ -1,5 +1,7 @@
 
-import { useState, useEffect } from "react";
+import TicketLivePreview from "./TicketLivePreview";
+import { captureTicketArtwork } from "@/lib/ticketArtwork";
+import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { CheckCircle, ArrowRight, ArrowLeft, RotateCcw, X, HistoryIcon } from "lucide-react";
@@ -192,6 +194,7 @@ const EventWizard = ({ onComplete, initialDraft }: CreateEventStepsProps & { ini
   const nextStep = () => { if (currentStep < steps.length) void saveDraft(currentStep + 1); };
   const prevStep = () => { if (currentStep > 1) void saveDraft(currentStep - 1); };
 
+  const artworkRef = useRef<HTMLDivElement>(null);
   const handleComplete = async () => {
     const finalEventData = {
       ...eventData,
@@ -201,7 +204,19 @@ const EventWizard = ({ onComplete, initialDraft }: CreateEventStepsProps & { ini
       ticketFeatures,
     };
     setSaving(true);
-    try { await onComplete(finalEventData); } finally { setSaving(false); }
+    try {
+      if (!eventData.title.trim() || !eventData.location.trim() || !Number.isFinite(Date.parse(eventData.date))) {
+        throw new Error("Enter the event title, location and date in Event Details.");
+      }
+      if (ticketDesign.layers?.some((layer: { type: string; content: string }) =>
+        layer.type === "text" && layer.content?.trim() === "New Text")) {
+        throw new Error("Edit or remove the default text layer in Ticket Design.");
+      }
+      const ticketArtwork = artworkRef.current ? await captureTicketArtwork(artworkRef.current) : undefined;
+      await onComplete({ ...finalEventData, ticketArtwork });
+    } catch (error) {
+      toast({ title: "Could not publish event", description: error instanceof Error ? error.message : undefined, variant: "destructive" });
+    } finally { setSaving(false); }
   };
 
   const renderStepContent = () => {
@@ -243,12 +258,23 @@ const EventWizard = ({ onComplete, initialDraft }: CreateEventStepsProps & { ini
         );
       case 6:
         return (
-          <EventReviewStep 
+          <>
+          {(ticketDesign.templateId || ticketDesign.customLayout || ticketDesign.layers?.length) && (
+            <div ref={artworkRef} className="mx-auto mb-6 max-w-lg">
+              <h3 className="font-semibold mb-2">Ticket artwork</h3>
+              <TicketLivePreview design={{ ...ticketDesign, animationEffect: "none" }}
+                eventTitle={eventData.title} eventDate={eventData.date} eventLocation={eventData.location}
+                className="pointer-events-none" />
+              <p className="text-sm text-muted-foreground">Buyers see this static design separately from their admission QR code.</p>
+            </div>
+          )}
+          <EventReviewStep
             eventData={eventData}
             ticketDesign={ticketDesign}
             ticketFeatures={ticketFeatures}
             pricingData={pricingData}
           />
+          </>
         );
       default:
         return null;

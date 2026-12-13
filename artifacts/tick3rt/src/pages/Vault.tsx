@@ -42,6 +42,8 @@ const Vault = () => {
   const [vaultCategory, setVaultCategory] = useState<"all" | VaultCategory>("all");
 
   type ServerTicket = {
+    ticketArtworkPath?: string | null;
+    organizerName?: string | null;
     id: string; eventImage?: string | null; eventTitle: string | null; eventDate: string | null; eventTime: string | null;
     eventLocation: string | null; eventStartsAt: string | null; tierName: string | null;
     status: string; category: VaultCategory; purchasePrice: number | null; currency: string | null;
@@ -77,12 +79,13 @@ const Vault = () => {
   const myTickets = (owned && owned.userId === user?.id ? owned.tickets : []).map(ticket => ({
     id: ticket.id,
     title: ticket.eventTitle ?? "",
+    ticketArtworkPath: ticket.ticketArtworkPath,
     eventImage: ticket.eventImage,
     date: ticket.eventDate ?? "",
     time: ticket.eventTime ?? "",
     location: ticket.eventLocation ?? "",
     tier: ticket.tierName ?? "",
-    organizer: "",
+    organizer: ticket.organizerName ?? "",
     status: ticket.vaultStatus === "cancelled" ? "cancelled" : ticket.status,
     transferUnlockAt: ticket.transferUnlockAt,
     category: ticket.category,
@@ -328,6 +331,11 @@ const Vault = () => {
                             : "group"
                         }
                       >
+                        {ticket.ticketArtworkPath && (
+                          <img src={"/api" + ticket.ticketArtworkPath} alt="Organizer ticket artwork"
+                            loading="lazy" className="w-full aspect-[7/3] object-contain rounded-xl"
+                            onError={event => { event.currentTarget.hidden = true; }} />
+                        )}
                         {vaultLayout === "list" ? (
                           <>
                             <div className={`absolute inset-y-0 left-0 w-1 bg-gradient-to-b ${ticket.bgGradient}`} />
