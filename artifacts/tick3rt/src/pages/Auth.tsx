@@ -180,7 +180,7 @@ const Auth = () => {
                   {mode === "signin"
                     ? "Sign in to buy tickets, run events, or manage your business."
                     : isOrg
-                      ? "Run events, sell tickets, get verified, and withdraw via Paynow."
+                      ? "Create events, manage tickets and track attendance."
                       : isMerchant ? "Create a Tick3t account, verify your email, then register your business." : "Buy tickets, manage resales, and never miss a drop."}
                 </CardDescription>
               </CardHeader>

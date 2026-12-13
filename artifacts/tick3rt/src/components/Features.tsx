@@ -5,8 +5,8 @@ const Features = () => {
   const features = [
     {
       icon: Shield,
-      title: "Blockchain Security",
-      description: "Every ticket is an NFT stored on the blockchain, ensuring authenticity and preventing counterfeiting."
+      title: "Ticket Vault",
+      description: "Open your Vault to retrieve a signed admission code for your ticket."
     },
     {
       icon: Palette,
@@ -16,27 +16,27 @@ const Features = () => {
     {
       icon: QrCode,
       title: "Instant Verification",
-      description: "QR code scanning with real-time blockchain verification for seamless venue entry."
+      description: "Scan admission codes at the door with Vouch."
     },
     {
       icon: Repeat,
       title: "Smart Resale",
-      description: "Built-in marketplace with automatic royalties and fraud protection for secondary sales."
+      description: "Browse resale listings, submit offers and manage them in your inbox."
     },
     {
       icon: BarChart3,
       title: "Analytics Dashboard",
-      description: "Comprehensive insights on sales, attendance, and audience demographics for organizers."
+      description: "Track ticket inventory and attendance by event."
     },
     {
       icon: Globe,
-      title: "Multi-Chain Support",
-      description: "Support for TON, Polygon, Base, and other major blockchains for maximum accessibility."
+      title: "Event Discovery",
+      description: "Browse published events by category and city."
     },
     {
       icon: Smartphone,
       title: "Mobile-First",
-      description: "Optimized for mobile with offline ticket storage and push notifications."
+      description: "Save events and access tickets from the Tick3t app."
     },
     {
       icon: Users,

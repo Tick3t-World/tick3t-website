@@ -25,7 +25,7 @@ const EventCard = ({
 }: EventCardProps) => {
   const soldOut = available === 0;
   const isTrending = attendees > 1000;
-  const isAlmostGone = available > 0 && available < 100;
+  const isAlmostGone = available > 0 && available * 10 <= total * 3;
 
   // Countdown to event
   const countdown = useMemo(() => {

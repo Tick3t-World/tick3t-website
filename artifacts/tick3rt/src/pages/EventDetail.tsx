@@ -285,7 +285,7 @@ const EventDetails = ({ publishedEvent }: { publishedEvent: PublishedEventRecord
           <div className="absolute bottom-6 left-6 right-6 max-w-4xl">
             <div className="flex items-center gap-2 mb-3">
               <Badge className="bg-white/20 text-white border-white/30 backdrop-blur-sm">{event.category}</Badge>
-              {event.available < 100 && event.available > 0 && (
+              {event.available * 10 <= event.total * 3 && event.available > 0 && (
                 <Badge className="bg-red-500/90 text-white">Almost sold out</Badge>
               )}
             </div>
