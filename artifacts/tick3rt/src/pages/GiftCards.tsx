@@ -1,3 +1,4 @@
+import RetailCheckoutStatus from '@/components/RetailCheckoutStatus';
 import RetailOrderHistory from '@/components/RetailOrderHistory';
 import RetailVoucherWallet from '@/components/RetailVoucherWallet';
 import RetailPresentation from '@/components/RetailPresentation';
@@ -48,6 +49,7 @@ function RescheduleGift({giftId,onSaved}:{giftId:string;onSaved:()=>Promise<unkn
 export default function GiftCards({embeddedWallet=false}:{embeddedWallet?:boolean}) {
   const navigate=useNavigate();
   const [params]=useSearchParams();
+  const returnedCheckout = params.get("giftCheckout");
   const [tab, setTab] = useState(embeddedWallet?"wallet":params.get("section")==="redeem"?"redeem":"retail");
   const { user, isLoading } = useAuth();
   const wallet = useQuery({ queryKey: ["gift-wallet", user?.id], queryFn: () => api<{received: Gift[]; sent: Gift[]}>("/gifts/wallet"), enabled: !!user && tab === "wallet", retry: false, gcTime: 0 });
@@ -143,6 +145,7 @@ export default function GiftCards({embeddedWallet=false}:{embeddedWallet?:boolea
         <RetailGiftCatalogue onExploreGifts={()=>setTab("multi-store")}/>
         <section className="space-y-3"><h2 className="text-xl font-bold">Shop by occasion</h2><div className="flex flex-wrap gap-2">{["Birthday","Anniversary","Congratulations","Thank you","Celebration"].map(occasion=><Button key={occasion} variant="outline" onClick={()=>{setScope("universal");setTarget("");setDesign(1);setMessage(previous=>previous.trim()?previous:occasion==="Birthday"?"Happy birthday!":occasion==="Anniversary"?"Happy anniversary!":occasion==="Congratulations"?"Congratulations!":occasion==="Thank you"?"Thank you!":"Let's celebrate!");setReview(false);setTab("gift");}}>{occasion}</Button>)}</div></section>
       </>}
+      {user && returnedCheckout && <RetailCheckoutStatus key={returnedCheckout} paymentId={returnedCheckout} userId={user.id}/>}
       {tab==="multi-store" && <Button variant="outline" onClick={()=>setTab("retail")}>Back to explore</Button>}
       {tab==="wallet" && <RetailPaymentRequests/>}
       {tab==="wallet" && <RetailVoucherWallet/>}
