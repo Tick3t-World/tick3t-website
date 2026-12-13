@@ -253,6 +253,7 @@ const Header = () => {
                     </DropdownMenuItem>
                   )}
 
+                  <DropdownMenuItem asChild><Link to="/support">Help &amp; support</Link></DropdownMenuItem>
                   <DropdownMenuItem asChild><Link to="/merchants" className="flex items-center gap-2 cursor-pointer"><Store className="h-4 w-4"/><span>Merchant workspace / Register business</span></Link></DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => setSettingsOpen(true)}
@@ -463,6 +464,7 @@ const Header = () => {
                           <p className="text-xs text-muted-foreground truncate">{user?.email || ""}</p>
                         </div>
                       </div>
+                      <Link to="/support" className="block px-3 py-2 text-sm font-medium">Help &amp; support</Link>
                       <Button
                         variant="ghost"
                         onClick={handleLogout}

@@ -1,6 +1,6 @@
 import { listingDeadline, useListingClock } from "@/hooks/useListingClock";
 import { GiftPass as Gift } from "../components/Tick3tIcons";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import GiftCards from "./GiftCards";
 import Header from "@/components/Header";
@@ -27,6 +27,27 @@ const CATEGORY_META: Record<VaultCategory, { label: string; short: string; icon:
   username:   { label: "Usernames",          short: "Usernames",   icon: AtSign,        accent: "from-fuchsia-500 to-purple-600" },
 };
 
+type PayoutReceipt = {
+  id: string; amount: string; currency: string; status: string; requestedAt: string; requestKey: string | null;
+};
+type PayoutBalance = { requestKey: string; available: number; earned: number; pending: number; currency: string };
+
+function PayoutHistory({ rows }: { rows: PayoutReceipt[] }) {
+  return <section className="space-y-2">
+    <h2 className="font-semibold">Recent payout requests</h2>
+    {!rows.length && <p className="text-sm text-muted-foreground">No payout requests yet.</p>}
+    <ul className="divide-y">
+      {rows.slice(0, 5).map(row => <li key={row.id} className="flex items-center justify-between gap-2 py-3">
+        <div>
+          <p className="font-medium">{row.currency} {row.amount}</p>
+          <p className="text-xs text-muted-foreground">{new Date(row.requestedAt).toLocaleString()} · #{row.id.slice(-8)}</p>
+        </div>
+        <Badge variant="outline" className="capitalize">{row.status}</Badge>
+      </li>)}
+    </ul>
+  </section>;
+}
+
 const Vault = () => {
   const { isOrganizer, user } = useAuth();
   const [params,setParams]=useSearchParams();
@@ -52,7 +73,8 @@ const Vault = () => {
     ticketCode: string; listing: { expiresAt?: string | null; id: string; askingPrice: number; status: string } | null;
   };
   const [owned, setOwned] = useState<{ userId: string; tickets: ServerTicket[] } | null>(null);
-  const [balance, setBalance] = useState<{ userId: string; available: number; earned: number; pending?: number; currency: string } | null>(null);
+  const [balance, setBalance] = useState<(PayoutBalance & { userId: string; payouts: PayoutReceipt[] }) | null>(null);
+  const payoutBusy = useRef(false);
   const [requestingPayout, setRequestingPayout] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -72,8 +94,14 @@ const Vault = () => {
       setOwned({ userId, tickets });
     }
     if (!payoutsOpen) load().catch(() => { if (active) setLoadError(true); });
-    api<{ available: number; earned: number; pending?: number; currency: string }>("/account/balance")
-      .then(value => { if (active) setBalance({ userId, ...value }); })
+    api<{ balance: PayoutBalance; payouts: PayoutReceipt[] }>("/account/payouts")
+      .then(({ balance: value, payouts }) => {
+        if (!/^[a-f0-9]{64}$/.test(value.requestKey) || value.currency !== "USD" ||
+            ![value.available, value.earned, value.pending].every(Number.isFinite) || !Array.isArray(payouts)) {
+          throw new Error("Invalid payout information");
+        }
+        if (active) setBalance({ ...value, userId, payouts });
+      })
       .catch(() => { if (active) { setBalance(null); setLoadError(true); } });
     return () => { active = false; };
   }, [user?.id, giftsOpen, isOrganizer, payoutsOpen, revision]);
@@ -82,7 +110,7 @@ const Vault = () => {
     eventStartsAt: t.eventStartsAt, expiresAt: t.listing?.status === "active" ? t.listing.expiresAt : null,
   })));
   useEffect(() => {
-    if (!user || giftsOpen || payoutsOpen || isOrganizer) return;
+    if (!user || giftsOpen || (isOrganizer && !payoutsOpen)) return;
     const refresh = () => { if (!document.hidden) setRevision(r => r + 1); };
     const timer = window.setInterval(refresh, 30_000);
     window.addEventListener("focus", refresh);
@@ -157,22 +185,27 @@ const Vault = () => {
   };
 
   const handleWithdraw = async () => {
-    if (requestingPayout || !accountBalance || accountBalance.available <= 0) return;
-    const notes = window.prompt("Enter the bank account details for your payout request");
+    if (payoutBusy.current || !accountBalance || accountBalance.available <= 0) return;
+    const notes = window.prompt("Request a bank payout of USD " + accountBalance.available.toFixed(2) + ". Enter your bank account details.");
     if (!notes?.trim()) return;
     if (notes.trim().length < 5 || notes.trim().length > 500) {
       toast({ title: "Enter bank details between 5 and 500 characters", variant: "destructive" });
       return;
     }
+    payoutBusy.current = true;
     setRequestingPayout(true);
     try {
-      await api("/account/payouts", { amount: accountBalance.available, method: "bank_transfer", notes: notes.trim() });
-      setRevision(current => current + 1);
-      setBalance(null);
-      toast({ title: "Payout request submitted" });
-    } catch (error) {
-      toast({ title: "Could not request the payout", description: error instanceof Error ? error.message : undefined, variant: "destructive" });
+      const receipt = await api<PayoutReceipt>("/account/payouts", {
+        requestKey: accountBalance.requestKey, amount: accountBalance.available, method: "bank_transfer", notes: notes.trim(),
+      });
+      if (receipt.requestKey !== accountBalance.requestKey) throw new Error("Unconfirmed request");
+      toast({ title: "Payout request " + receipt.status, description: "Receipt #" + receipt.id.slice(-8) });
+    } catch {
+      toast({ title: "Payout request could not be confirmed", description: "Check recent requests and your balance before trying again.", variant: "destructive" });
     } finally {
+      setBalance(null);
+      setRevision(current => current + 1);
+      payoutBusy.current = false;
       setRequestingPayout(false);
     }
   };
@@ -234,6 +267,7 @@ const Vault = () => {
           <p>{accountBalance.currency} {accountBalance.available.toFixed(2)} available</p>
           {accountBalance.pending != null && <p>{accountBalance.currency} {accountBalance.pending.toFixed(2)} pending</p>}
           <Button disabled={requestingPayout || accountBalance.available <= 0} onClick={() => void handleWithdraw()}>Request bank payout</Button>
+          <PayoutHistory rows={accountBalance.payouts} />
         </>}
         <Button asChild variant="outline"><Link to="/vault">Back to Vault</Link></Button>
       </main><Footer />
@@ -494,6 +528,7 @@ const Vault = () => {
               </Card>
             )}
 
+            {accountBalance && <PayoutHistory rows={accountBalance.payouts} />}
             {/* Listings */}
             <div>
               <div className="flex items-center justify-between mb-3">
