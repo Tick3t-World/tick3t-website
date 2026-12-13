@@ -414,7 +414,15 @@ const EventDetails = ({ publishedEvent }: { publishedEvent: PublishedEventRecord
                     ))}
                   </div>
 
-                  {event.ticketTiers?.length ? <GiftCheckoutPreview eventId={event.id} ticketTierId={selectedTierData.id} quantity={quantity} /> : null}
+                  {selectedTierData && selectedTierData.price > 0 && <GiftCheckoutPreview eventId={event.id} ticketTierId={selectedTierData.id} quantity={quantity} onRedeemed={() => {
+                    void getPublishedEvent(id).then(updated => {
+                      if (updated) {
+                        setPublishedEvent(updated);
+                        setServerAvailable(updated.available);
+                      }
+                    }).catch(() => {});
+                    void getPurchasedTicketStatus(id).then(status => setPurchasedQuantity(status.purchasedQuantity)).catch(() => {});
+                  }} />}
                   {/* Quantity */}
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-medium">Quantity</span>
