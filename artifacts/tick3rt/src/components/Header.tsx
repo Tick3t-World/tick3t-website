@@ -1,5 +1,5 @@
 import { GiftPass as Gift } from "./Tick3tIcons";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -9,11 +9,9 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
   DropdownMenuLabel, DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import { Menu, User, Calendar, ShoppingBag, LayoutDashboard, Plus, LogOut, Ticket, AtSign, ChevronDown, Home, Bell, Archive, Settings, X, Store } from "lucide-react";
-import {
-  Popover, PopoverContent, PopoverTrigger,
-} from "@/components/ui/popover";
-import { api, useAuth } from "@/contexts/AuthContext";
+import { Menu, User, Calendar, ShoppingBag, LayoutDashboard, Plus, LogOut, Ticket, AtSign, ChevronDown, Home, Archive, Settings, X, Store } from "lucide-react";
+import NotificationBell from "./NotificationBell";
+import { useAuth } from "@/contexts/AuthContext";
 import { useTheme } from "next-themes";
 import ThemeToggle from "@/components/ThemeToggle";
 import SettingsDialog from "@/components/SettingsDialog";
@@ -23,26 +21,6 @@ const Header = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { user, isOrganizer, logout } = useAuth();
-  const [notifications, setNotifications] = useState<{
-    userId: string; rows: { id: string; title: string; body: string; createdAt: string }[]; unreadCount: number;
-  }>();
-  const inbox = notifications?.userId === user?.id ? notifications : undefined;
-  useEffect(() => {
-    if (!user) return;
-    const userId = user.id;
-    let active = true;
-    api<{ notifications: NonNullable<typeof notifications>["rows"]; unreadCount: number }>("/users/me/notifications")
-      .then(data => { if (active) setNotifications({ userId, rows: data.notifications, unreadCount: data.unreadCount }); })
-      .catch(() => {});
-    return () => { active = false; };
-  }, [user?.id]);
-
-  function clearUnread() {
-    if (!inbox?.unreadCount) return;
-    void api("/users/me/notifications/read-all", {}).then(() => {
-      setNotifications(current => current?.userId === inbox.userId ? { ...current, unreadCount: 0 } : current);
-    }).catch(() => {});
-  }
   const { theme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
@@ -171,45 +149,7 @@ const Header = () => {
 
           {user ? (
             <div className="flex items-center space-x-2">
-              {/* Notification bell — attendees only */}
-              {!isOrganizer && (
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <button
-                      onClick={clearUnread}
-                      className="relative flex h-9 w-9 items-center justify-center rounded-md hover:bg-muted transition-colors"
-                      title="Notifications"
-                    >
-                      <Bell className="h-4 w-4 text-muted-foreground" />
-                      {!!inbox?.unreadCount && (
-                        <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-background" />
-                      )}
-                    </button>
-                  </PopoverTrigger>
-                  <PopoverContent align="end" className="w-80 p-0">
-                    <div className="flex items-center justify-between px-4 py-3 border-b">
-                      <p className="text-sm font-semibold">Notifications</p>
-                    </div>
-                    <div className="divide-y divide-border/60 max-h-72 overflow-y-auto">
-                      {inbox?.rows.length ? inbox.rows.map(item => (
-                        <article key={item.id} className="p-3">
-                          <p className="text-sm font-medium">{item.title}</p>
-                          <p className="text-xs text-muted-foreground">{item.body}</p>
-                          <time className="text-xs text-muted-foreground" dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString()}</time>
-                        </article>
-                      )) : <p className="p-3 text-sm text-muted-foreground">{inbox ? "No notifications yet." : "Notifications unavailable."}</p>}
-                    </div>
-                    <div className="px-4 py-2.5 border-t">
-                      <Link
-                        to="/events"
-                        className="text-xs text-primary hover:underline underline-offset-2 font-medium"
-                      >
-                        Browse all events →
-                      </Link>
-                    </div>
-                  </PopoverContent>
-                </Popover>
-              )}
+              {!isOrganizer && <NotificationBell key={user.id} account={user.id} />}
 
               {/* Profile dropdown */}
               <DropdownMenu>
@@ -286,6 +226,7 @@ const Header = () => {
 
         {/* Mobile: theme toggle + hamburger */}
         <div className="flex items-center space-x-2 md:hidden">
+          {user && !isOrganizer && <NotificationBell key={user.id} account={user.id} />}
           <ThemeToggle />
           <Sheet open={isOpen} onOpenChange={setIsOpen}>
             <SheetTrigger asChild>

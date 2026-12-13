@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -13,6 +14,7 @@ const labels = { events: "Event updates", resale: "Marketplace activity", transf
 export default function SettingsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { user, logout } = useAuth();
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [prefs, setPrefs] = useState<typeof defaults>();
   const [busy, setBusy] = useState(false);
@@ -34,6 +36,7 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
     try {
       await api("/users/me", { notificationPreferences: next }, "PATCH");
       setPrefs(next);
+      void queryClient.invalidateQueries({ queryKey: ["inbox", user?.id] });
     } catch {
       toast({ title: "Could not update notification preferences", variant: "destructive" });
     } finally {
