@@ -15,21 +15,16 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-const cities = [
-  { value: "all", label: "All Cities" },
-  { value: "harare", label: "Harare" },
-  { value: "bulawayo", label: "Bulawayo" },
-  { value: "mutare", label: "Mutare" },
-  { value: "gweru", label: "Gweru" },
-  { value: "masvingo", label: "Masvingo" },
-  { value: "victoria-falls", label: "Victoria Falls" },
-];
-
 const Hero = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCity, setSelectedCity] = useState("all");
   const [currentSlide, setCurrentSlide] = useState(0);
   const { data = [] } = useQuery({ queryKey: ["published-events"], queryFn: getPublishedEvents });
+  const cities = [
+    { value: "all", label: "All Cities" },
+    ...Array.from(new Set(data.map(event => event.locationCity?.trim()).filter((city): city is string => !!city)))
+      .sort().map(city => ({ value: city, label: city })),
+  ];
   const featuredEvents = data.filter(event => event.featured).slice(0, 5);
 
   useEffect(() => {
@@ -58,7 +53,7 @@ const Hero = () => {
           key={ev.id}
           className={`absolute inset-0 transition-opacity duration-700 ${i === currentSlide ? "opacity-100" : "opacity-0"}`}
         >
-          <img src={ev.image} alt={ev.title} className="w-full h-full object-cover" />
+          {ev.image ? <img src={ev.image} alt={ev.title} className="w-full h-full object-cover" /> : <div aria-hidden="true" className="w-full h-full bg-gradient-to-br from-primary to-slate-900" />}
           <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/50 to-black/30" />
         </div>
       ))}

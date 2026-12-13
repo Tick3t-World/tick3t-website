@@ -273,7 +273,7 @@ const EventDetails = ({ publishedEvent }: { publishedEvent: PublishedEventRecord
       <main>
         {/* Hero image */}
         <div className="relative h-[50vh] min-h-[320px] overflow-hidden">
-          <img src={event.image} alt={event.title} className="w-full h-full object-cover" />
+          {event.image ? <img src={event.image} alt={event.title} className="w-full h-full object-cover" /> : <div aria-hidden="true" className="w-full h-full bg-gradient-to-br from-primary to-slate-900" />}
           <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
           <div className="absolute top-4 left-4">
             <Link to="/events">

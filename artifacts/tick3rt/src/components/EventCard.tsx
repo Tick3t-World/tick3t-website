@@ -45,11 +45,11 @@ const EventCard = ({
   return (
     <Card className="overflow-hidden group bg-card hover:shadow-xl transition-all duration-300 hover:scale-[1.02] h-full flex flex-col">
       <div className="relative h-32 lg:h-48 overflow-hidden">
-        <img 
-          src={image} 
+        {image ? <img
+          src={image}
           alt={title}
           className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-110"
-        />
+        /> : <div aria-hidden="true" className="w-full h-full bg-gradient-to-br from-primary to-slate-900" />}
         <div className="absolute top-2 left-2 flex flex-wrap gap-1">
           <Badge variant="secondary" className="bg-background/90 text-xs">
             {category}

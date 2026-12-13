@@ -49,17 +49,16 @@ export const categoryLabels: Record<string, string> = {
   charity: "Charity",
   other: "Other",
 };
-const defaultImage = "https://images.unsplash.com/photo-1492684223066-81342ee5ff30?w=1200&h=600&fit=crop";
 
 function normalizeEvent(event: CentralEvent): PublishedEventRecord {
   return {
     ...event,
     organizer: event.organizer ?? "",
-    category: categoryLabels[event.category ?? "other"] ?? event.category ?? "Other",
+    category: categoryLabels[event.category ?? "other"] ?? "Other",
     location: event.location ?? "",
     fullAddress: event.fullAddress ?? "",
     description: event.description ?? "",
-    image: event.image ?? defaultImage,
+    image: event.image ?? "",
     currency: event.ticketTiers[0]?.currency ?? "USD",
     ticketTiers: event.ticketTiers.map(tier => ({
       id: tier.id,

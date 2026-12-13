@@ -57,7 +57,7 @@ const Events = () => {
     }
     
     const city = params.get("city")?.replace(/-/g, " ").toLowerCase();
-    return matchesSearch && matchesCategory && matchesPrice && (!city || event.location.toLowerCase().includes(city));
+    return matchesSearch && matchesCategory && matchesPrice && (!city || event.location.replace(/-/g, " ").toLowerCase().includes(city));
   });
 
   const liveEventsCount = events.length;
@@ -260,11 +260,11 @@ const Events = () => {
                   <Link key={event.id} to={`/event/${event.id}`} className="block group">
                     <div className="relative overflow-hidden rounded-xl border bg-card shadow-sm hover:shadow-md transition-all duration-200 hover:-translate-y-0.5">
                       <div className="relative h-32 overflow-hidden">
-                        <img
+                        {event.image ? <img
                           src={event.image}
                           alt={event.title}
                           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                        />
+                        /> : <div aria-hidden="true" className="w-full h-full bg-gradient-to-br from-primary to-slate-900" />}
                         <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
                         <div className="absolute bottom-2 left-3 right-3 flex items-end justify-between">
                           <p className="text-xs text-white/80 truncate">{event.date}</p>
