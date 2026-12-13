@@ -33,7 +33,7 @@ const Vault = () => {
   const payoutsOpen=params.get("section")==="payouts";
   const { toast } = useToast();
 
-  const [admissionQr, setAdmissionQr] = useState<{ userId: string; ticketId: string; dataUrl: string; appleWalletAvailable?: boolean }>();
+  const [admissionQr, setAdmissionQr] = useState<{ userId: string; ticketId: string; dataUrl: string; appleWalletAvailable?: boolean; googleWalletAvailable?: boolean }>();
   const [walletBusy, setWalletBusy] = useState(false);
   const [vaultSearch, setVaultSearch] = useState("");
   const [vaultStatus, setVaultStatus] = useState<"all" | "valid" | "used">("all");
@@ -146,21 +146,24 @@ const Vault = () => {
   const showQr = async (ticketId: string) => {
     if (!user) return;
     try {
-      const result = await api<{ dataUrl: string; appleWalletAvailable?: boolean }>(`/tickets/${encodeURIComponent(ticketId)}/qr`);
+      const result = await api<{ dataUrl: string; appleWalletAvailable?: boolean; googleWalletAvailable?: boolean }>(`/tickets/${encodeURIComponent(ticketId)}/qr`);
       setAdmissionQr({ userId: user.id, ticketId, ...result });
     } catch {
       toast({ title: "Admission QR could not be loaded", variant: "destructive" });
     }
   };
 
-  async function addToAppleWallet() {
+  async function addToWallet(provider: "apple" | "google") {
     if (!user || admissionQr?.userId !== user.id || walletBusy) return;
     setWalletBusy(true);
     try {
-      const pass = await api<{ url: string }>(`/tickets/${encodeURIComponent(admissionQr.ticketId)}/wallet/apple`, {});
+      const pass = await api<{ url: string }>(`/tickets/${encodeURIComponent(admissionQr.ticketId)}/wallet/${provider}`, {});
+      if (provider === "google" && !pass.url.startsWith("https://pay.google.com/gp/v/save/")) {
+        throw new Error("Invalid Google Wallet link.");
+      }
       window.location.assign(pass.url);
     } catch (error) {
-      toast({ title: "Could not open Apple Wallet pass", description: error instanceof Error ? error.message : undefined, variant: "destructive" });
+      toast({ title: "Could not open wallet pass", description: error instanceof Error ? error.message : undefined, variant: "destructive" });
     } finally {
       setWalletBusy(false);
     }
@@ -504,7 +507,9 @@ const Vault = () => {
           <DialogTitle>Admission QR</DialogTitle>
           {admissionQr?.userId === user?.id && <img className="mx-auto w-56" src={admissionQr?.dataUrl} alt="Ticket admission QR code" />}
           {admissionQr?.userId === user?.id && admissionQr?.appleWalletAvailable &&
-            <Button disabled={walletBusy} onClick={() => void addToAppleWallet()}>Add to Apple Wallet</Button>}
+            <Button disabled={walletBusy} onClick={() => void addToWallet("apple")}>Add to Apple Wallet</Button>}
+          {admissionQr?.userId === user?.id && admissionQr?.googleWalletAvailable &&
+            <Button disabled={walletBusy} onClick={() => void addToWallet("google")}>Add to Google Wallet</Button>}
         </DialogContent>
       </Dialog>
       <Footer />

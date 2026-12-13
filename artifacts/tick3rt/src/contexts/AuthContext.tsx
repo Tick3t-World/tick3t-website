@@ -39,7 +39,7 @@ interface AuthContextProps {
   login: (email: string, password: string) => Promise<boolean>;
   register: (email: string, password: string, name: string) => Promise<boolean>;
   logout: () => void;
-  upgradeToOrganizer: () => Promise<void>;
+  upgradeToOrganizer: (businessName: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextProps | undefined>(undefined);
@@ -217,9 +217,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     return !error;
   };
 
-  const upgradeToOrganizer = async () => {
+  const upgradeToOrganizer = async (businessName: string) => {
     if (!user || !tokens) throw new Error("Sign in first");
-    await api("/organizers/apply", {businessName: user.name});
+    await api("/organizers/apply", { businessName: businessName.trim() });
     await refreshSession();
     persist(mapUser(await api<ServerUser>("/users/me")));
   };
