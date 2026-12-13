@@ -42,9 +42,10 @@ const Vault = () => {
   const [vaultCategory, setVaultCategory] = useState<"all" | VaultCategory>("all");
 
   type ServerTicket = {
-    id: string; eventTitle: string | null; eventDate: string | null; eventTime: string | null;
+    id: string; eventImage?: string | null; eventTitle: string | null; eventDate: string | null; eventTime: string | null;
     eventLocation: string | null; eventStartsAt: string | null; tierName: string | null;
     status: string; category: VaultCategory; purchasePrice: number | null; currency: string | null;
+    transferUnlockAt?: string | null; vaultStatus?: string;
     ticketCode: string; listing: { id: string; askingPrice: number; status: string } | null;
   };
   const [owned, setOwned] = useState<{ userId: string; tickets: ServerTicket[] } | null>(null);
@@ -76,12 +77,14 @@ const Vault = () => {
   const myTickets = (owned && owned.userId === user?.id ? owned.tickets : []).map(ticket => ({
     id: ticket.id,
     title: ticket.eventTitle ?? "",
+    eventImage: ticket.eventImage,
     date: ticket.eventDate ?? "",
     time: ticket.eventTime ?? "",
     location: ticket.eventLocation ?? "",
     tier: ticket.tierName ?? "",
     organizer: "",
-    status: ticket.status,
+    status: ticket.vaultStatus === "cancelled" ? "cancelled" : ticket.status,
+    transferUnlockAt: ticket.transferUnlockAt,
     category: ticket.category,
     bgGradient: CATEGORY_META[ticket.category].accent,
     ticketNumber: ticket.ticketCode ?? "",
@@ -104,6 +107,11 @@ const Vault = () => {
   };
 
   const handleListForResale = async (ticketId: string) => {
+    const unlockAt = myTickets.find(ticket => ticket.id === ticketId)?.transferUnlockAt;
+    if (unlockAt && Date.parse(unlockAt) > Date.now()) {
+      toast({ title: "Ticket cooldown", description: "Resale unlocks on " + new Date(unlockAt).toLocaleString() });
+      return;
+    }
     const value = window.prompt("Enter your USD asking price");
     if (value === null) return;
     const askingPrice = Number(value);
@@ -308,7 +316,7 @@ const Vault = () => {
                   {visibleVaultTickets.map((ticket) => {
                     const catMeta = CATEGORY_META[ticket.category];
                     const CatIcon = catMeta.icon;
-                    const isTransferable = ticket.category !== "course" && ticket.category !== "badge";
+                    const isTransferable = ticket.category !== "course" && ticket.category !== "badge" && !["active", "reserved"].includes(ticket.listing?.status ?? "");
                     const isConcert = ticket.category === "concert";
 
                     return (
@@ -336,7 +344,7 @@ const Vault = () => {
                                     <h3 className="font-semibold leading-snug truncate">{ticket.title}</h3>
                                   </div>
                                   <Badge variant={ticket.status === "valid" ? "default" : "secondary"} className="shrink-0 text-[10px]">
-                                    {ticket.status === "valid" ? "Valid" : "Used"}
+                                    {ticket.status === "valid" ? "Valid" : ticket.status}
                                   </Badge>
                                 </div>
                                 <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
@@ -368,6 +376,7 @@ const Vault = () => {
                         ) : (
                           <>
                             <div className={`relative rounded-2xl overflow-hidden bg-gradient-to-br ${ticket.bgGradient} text-white shadow-lg hover:shadow-xl transition-all duration-300`}>
+                              {ticket.eventImage && <img alt="" src={ticket.eventImage} className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-20" />}
                               <div className="absolute right-0 top-0 bottom-0 w-12 sm:w-16 hidden sm:flex flex-col justify-center">
                                 <div className="border-l-2 border-dashed border-white/30 h-full" />
                               </div>
@@ -377,7 +386,7 @@ const Vault = () => {
                                     {ticket.organizer}
                                   </span>
                                   <Badge className={`text-[9px] sm:text-[10px] shrink-0 ${ticket.status === "valid" ? "bg-white/20 text-white border-white/30" : "bg-black/20 text-white/70 border-white/20"}`}>
-                                    {ticket.status === "valid" ? "✓" : "Used"}
+                                    {ticket.status === "valid" ? "✓" : ticket.status}
                                   </Badge>
                                 </div>
                                 <h3 className="text-sm sm:text-lg font-bold mb-2 sm:mb-3 leading-tight line-clamp-2">{ticket.title}</h3>

@@ -1,3 +1,4 @@
+import { buildTicketTiers, checkTicketOptions, type TicketOptions } from "./eventPricing";
 import type { TicketFeaturesConfig } from "@/components/TicketFeatures";
 import { api } from "@/contexts/AuthContext";
 import {
@@ -78,6 +79,10 @@ export interface PublishableEventData {
   description: string;
   price: string;
   totalTickets: string;
+  generalQuantity?: string;
+  earlyBirdPrice?: string;
+  earlyBirdDeadline?: string;
+  earlyBirdQuantity?: string;
   category: string;
   currency?: string;
   ticketTiers?: Array<{
@@ -97,21 +102,11 @@ export interface PublishableEventData {
 }
 
 export async function publishEvent(eventData: PublishableEventData): Promise<PublishedEventRecord> {
-  const currency = eventData.currency || "USD";
-  const tiers: { name: string; description?: string; price: number; totalSupply: number; currency: string }[] = eventData.ticketTiers?.length
-    ? eventData.ticketTiers.map(tier => ({
-        name: tier.name.trim(),
-        description: tier.description.trim(),
-        price: Number(tier.price),
-        totalSupply: Number(tier.quantity),
-        currency,
-      }))
-    : [{
-        name: "General Admission",
-        price: Number(eventData.price),
-        totalSupply: Number(eventData.totalTickets || eventData.generationConfig?.limitedQuantity),
-        currency,
-      }];
+  if (eventData.ticketFeatures.hasTimelock && (!Number.isSafeInteger(eventData.ticketFeatures.timelockHours) ||
+      eventData.ticketFeatures.timelockHours < 1)) throw new Error("Enter a positive whole number of hours for the transfer cooldown.");
+  const tiers = buildTicketTiers(eventData, eventData.date);
+  const options = await api<TicketOptions>("/payments/ticket-options");
+  checkTicketOptions(tiers, options);
   const categoryByName: Record<string, string> = {
     music: "music", concert: "music", festival: "music", theater: "arts", exhibition: "arts", networking: "business", conference: "business", workshop: "education", sports: "sports", art: "arts", arts: "arts", technology: "tech",
     tech: "tech", food: "food", business: "business", education: "education", charity: "charity",
@@ -125,9 +120,10 @@ export async function publishEvent(eventData: PublishableEventData): Promise<Pub
     coverImageUrl: eventData.ticketDesign?.backgroundImage || undefined,
     totalCapacity: tiers.reduce((total, tier) => total + tier.totalSupply, 0),
     tiers,
-    settings: eventData.ticketFeatures.hasCapacityLimit
-      ? { purchaseLimitPerAccount: eventData.ticketFeatures.capacityLimit }
-      : {},
+    settings: {
+      ...(eventData.ticketFeatures.hasCapacityLimit && { purchaseLimitPerAccount: eventData.ticketFeatures.capacityLimit }),
+      ...(eventData.ticketFeatures.hasTimelock && { transferCooldownHours: eventData.ticketFeatures.timelockHours }),
+    },
   });
   return normalizeEvent(event);
 }

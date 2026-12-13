@@ -104,7 +104,7 @@ export async function api<T>(path: string, body?: unknown, method = body === und
   if (res.status === 204) return undefined as T;
   return res.json();
 }
-export async function merchantArtworkUpload<T>(path: string, file: File): Promise<T> {
+export async function uploadArtwork<T>(path: string, file: File): Promise<T> {
   const accessToken = await getAccessToken();
   if (!accessToken) throw new Error("Authentication required");
   const body = new FormData(); body.append("file", file);
@@ -112,6 +112,7 @@ export async function merchantArtworkUpload<T>(path: string, file: File): Promis
   if (!res.ok) throw new Error("Artwork upload failed");
   return res.json();
 }
+export const merchantArtworkUpload = uploadArtwork;
 export async function merchantDraftPatch<T>(path:string,body:unknown):Promise<T>{
   const accessToken=await getAccessToken();
   if(!accessToken)throw new Error("Authentication required");

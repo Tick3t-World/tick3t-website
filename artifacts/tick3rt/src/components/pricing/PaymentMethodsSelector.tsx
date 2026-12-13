@@ -1,53 +1,23 @@
-import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
-import PaymentMethodMark from "./PaymentMethodMark";
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/contexts/AuthContext";
+import type { TicketOptions } from "@/lib/eventPricing";
+import { Button } from "@/components/ui/button";
 
-interface PaymentMethodsSelectorProps {
-  selectedMethods: string[];
-  onChange: (methods: string[]) => void;
-}
-
-const PaymentMethodsSelector = ({ selectedMethods, onChange }: PaymentMethodsSelectorProps) => {
-  const paymentMethods = [
-    { id: "Paynow", name: "Paynow" },
-    { id: "EcoCash", name: "EcoCash" },
-    { id: "OneMoney", name: "OneMoney" },
-    { id: "Credit Card", name: "Credit/Debit Card" },
-    { id: "Bank Transfer", name: "Bank Transfer" },
-    { id: "TON", name: "TON (Crypto)" },
-  ];
-
-  const handleToggle = (methodId: string, checked: boolean) => {
-    if (checked) {
-      onChange([...selectedMethods, methodId]);
-    } else {
-      onChange(selectedMethods.filter((id) => id !== methodId));
-    }
-  };
-
+export default function PaymentMethodsSelector() {
+  const options = useQuery({
+    queryKey: ["ticket-options"],
+    queryFn: () => api<TicketOptions>("/payments/ticket-options"),
+    retry: 1,
+  });
+  if (options.isPending) return <p role="status">Checking payment availability…</p>;
+  if (options.isError) return <p role="alert">Payment options unavailable. <Button type="button" variant="link" onClick={() => void options.refetch()}>Retry</Button></p>;
   return (
-    <div className="space-y-4">
-      <Label className="text-sm font-medium">Accepted Payment Methods *</Label>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
-        {paymentMethods.map((method) => (
-          <div key={method.id} className="flex items-center gap-2 rounded-lg border p-3 transition-colors hover:bg-muted/50">
-            <Checkbox
-              id={method.id}
-              checked={selectedMethods.includes(method.id)}
-              onCheckedChange={(checked) => handleToggle(method.id, checked as boolean)}
-            />
-            <Label htmlFor={method.id} className="flex min-w-0 cursor-pointer items-center gap-2 text-sm">
-              <PaymentMethodMark methodId={method.id} />
-              {method.name}
-            </Label>
-          </div>
-        ))}
-      </div>
-      <p className="text-xs text-muted-foreground">
-        Show familiar local methods first, with TON available as an optional crypto checkout path.
-      </p>
+    <div className="space-y-1 text-sm" role="status">
+      <p className="font-medium">Checkout · {options.data.currencies.join(", ")}</p>
+      {options.data.free && <p>Free tickets can be claimed without payment.</p>}
+      <p>{options.data.hosted === "smilepay_sandbox"
+        ? "Paid tickets use Smile&Pay sandbox checkout. No live payments are processed."
+        : "Paid checkout is unavailable. You can save paid events as drafts."}</p>
     </div>
   );
-};
-
-export default PaymentMethodsSelector;
+}

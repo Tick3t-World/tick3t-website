@@ -48,7 +48,7 @@ const DEFAULT_EVENT_DATA: EventData = {
 };
 
 const DEFAULT_GENERATION_CONFIG: TicketGenerationConfig = {
-  method: 'batch',
+  method: 'realtime',
   vouchIntegration: {
     enabled: true,
     validatorWallets: [],
@@ -58,10 +58,10 @@ const DEFAULT_GENERATION_CONFIG: TicketGenerationConfig = {
     offlineValidation: false
   },
   blockchainSecurity: {
-    smartContractValidation: true,
+    smartContractValidation: false,
     merkleTreeProof: false,
     timestampValidation: true,
-    walletSignatureRequired: true
+    walletSignatureRequired: false
   }
 };
 
@@ -85,7 +85,8 @@ const DEFAULT_PRICING_DATA: PricingData = {
   price: '',
   earlyBirdPrice: '',
   earlyBirdDeadline: '',
-  acceptedPayments: ['ETH', 'USDC', 'Credit Card'],
+  generalQuantity: '',
+  earlyBirdQuantity: '',
   ticketTiers: [],
 };
 
@@ -109,7 +110,9 @@ function CreateEventSteps(props: CreateEventStepsProps) {
 
 const EventWizard = ({ onComplete, initialDraft }: CreateEventStepsProps & { initialDraft: EventDraft | null }) => {
   const { toast } = useToast();
-  const [saving, setSaving] = useState(false);
+  const [submitting, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const saving = submitting || uploading;
   const [savedSnapshot, setSavedSnapshot] = useState(() => JSON.stringify(initialDraft));
   const [currentStep, setCurrentStep] = useState<number>(() => initialDraft?.currentStep ?? 1);
 
@@ -127,7 +130,8 @@ const EventWizard = ({ onComplete, initialDraft }: CreateEventStepsProps & { ini
 
   const [pricingData, setPricingData] = useState<PricingData>(() => ({
     ...DEFAULT_PRICING_DATA,
-    ...(initialDraft?.pricingData ?? {}),
+    ...Object.fromEntries(Object.entries(initialDraft?.pricingData ?? {}).filter(([key]) => key !== "acceptedPayments")),
+    generalQuantity: initialDraft?.pricingData?.generalQuantity ?? (initialDraft?.eventData.totalTickets || (initialDraft?.generationConfig?.limitedQuantity ? String(initialDraft.generationConfig.limitedQuantity) : '')),
     ticketTiers: initialDraft?.pricingData?.ticketTiers ?? [],
   }));
 
@@ -179,8 +183,8 @@ const EventWizard = ({ onComplete, initialDraft }: CreateEventStepsProps & { ini
   const steps = [
     { id: 1, title: "Event Details", description: "Basic event information" },
     { id: 2, title: "Ticket Design", description: "Create stunning ticket designs" },
-    { id: 3, title: "Generation Method", description: "Choose how tickets are created" },
-    { id: 4, title: "Security Features", description: "Configure advanced security" },
+    { id: 3, title: "Ticket Issuance", description: "How admission works" },
+    { id: 4, title: "Ticket Limits", description: "Set purchase and transfer rules" },
     { id: 5, title: "Pricing & Payments", description: "Set pricing and payment options" },
     { id: 6, title: "Review & Publish", description: "Final review and launch" }
   ];
@@ -214,15 +218,14 @@ const EventWizard = ({ onComplete, initialDraft }: CreateEventStepsProps & { ini
           <TicketDesignStep 
             eventData={eventData}
             design={ticketDesign}
+            uploading={uploading}
+            setUploading={setUploading}
             onDesignChange={setTicketDesign}
           />
         );
       case 3:
         return (
-          <TicketGenerationMethods 
-            config={generationConfig}
-            onConfigChange={setGenerationConfig}
-          />
+          <TicketGenerationMethods />
         );
       case 4:
         return (
@@ -236,7 +239,6 @@ const EventWizard = ({ onComplete, initialDraft }: CreateEventStepsProps & { ini
           <EventPricingStep 
             pricingData={pricingData}
             onPricingChange={setPricingData}
-            generationConfig={generationConfig}
           />
         );
       case 6:
@@ -244,10 +246,8 @@ const EventWizard = ({ onComplete, initialDraft }: CreateEventStepsProps & { ini
           <EventReviewStep 
             eventData={eventData}
             ticketDesign={ticketDesign}
-            generationConfig={generationConfig}
             ticketFeatures={ticketFeatures}
             pricingData={pricingData}
-            onComplete={handleComplete}
           />
         );
       default:
