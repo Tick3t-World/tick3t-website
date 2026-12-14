@@ -8,6 +8,8 @@ import { Switch } from "@/components/ui/switch";
 import { api, useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 
+import { SocialHandles, type SocialProfile } from "./SocialHandles";
+
 const defaults = { events: true, resale: true, transfers: true, marketing: false };
 const labels = { events: "Event updates", resale: "Marketplace activity", transfers: "Ticket transfers", marketing: "Promotions" };
 
@@ -19,15 +21,25 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
   const [prefs, setPrefs] = useState<typeof defaults>();
   const [busy, setBusy] = useState(false);
 
+  const [social, setSocial] = useState<SocialProfile>();
+  const [failed, setFailed] = useState(false);
+  const [attempt, retry] = useState(0);
+  const reload = () => retry(n => n + 1);
+
   useEffect(() => {
+    setSocial(undefined);
+    setFailed(false);
     setPrefs(undefined);
     if (!open || !user) return;
     let active = true;
-    api<{ profile?: { notificationPreferences?: Partial<typeof defaults> } }>("/users/me").then(account => {
-      if (active) setPrefs({ ...defaults, ...account.profile?.notificationPreferences });
-    }).catch(() => {});
+    api<{ profile?: SocialProfile & { notificationPreferences?: Partial<typeof defaults> } }>("/users/me").then(account => {
+      if (!active) return;
+      if (!account.profile?.socialHandles) throw new Error();
+      setSocial(account.profile);
+      setPrefs({ ...defaults, ...account.profile.notificationPreferences });
+    }).catch(() => { if (active) setFailed(true); });
     return () => { active = false; };
-  }, [open, user?.id]);
+  }, [open, user?.id, attempt]);
 
   async function updatePrefs(key: keyof typeof defaults, enabled: boolean) {
     if (!prefs) return;
@@ -55,14 +67,15 @@ export default function SettingsDialog({ open, onClose }: { open: boolean; onClo
   }
 
   return <Dialog open={open} onOpenChange={next => { if (!next) onClose(); }}>
-    <DialogContent>
+    <DialogContent className="max-h-[90dvh] overflow-y-auto">
       <DialogHeader><DialogTitle>Account settings</DialogTitle></DialogHeader>
       {prefs ? <div className="space-y-3">
         {(Object.keys(labels) as (keyof typeof labels)[]).map(key => <div className="flex items-center justify-between" key={key}>
           <Label htmlFor={`pref-${key}`}>{labels[key]}</Label>
           <Switch id={`pref-${key}`} disabled={busy} checked={prefs[key]} onCheckedChange={checked => void updatePrefs(key, checked)} />
         </div>)}
-      </div> : <p className="text-sm text-muted-foreground">Notification preferences unavailable.</p>}
+      </div> : failed ? <div role="alert">Settings unavailable. <Button onClick={reload}>Retry</Button></div> : <p>Loading settings…</p>}
+      {social && <SocialHandles initial={social} reload={reload} />}
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" onClick={() => void resetPassword()}>Send password reset email</Button>
         <Button variant="outline" onClick={() => { onClose(); logout(); navigate("/"); }}>Sign out</Button>

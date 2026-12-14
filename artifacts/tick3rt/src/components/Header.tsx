@@ -405,6 +405,9 @@ const Header = () => {
                           <p className="text-xs text-muted-foreground truncate">{user?.email || ""}</p>
                         </div>
                       </div>
+                      <Button variant="ghost" className="w-full justify-start" onClick={() => { setIsOpen(false); setSettingsOpen(true); }}>
+                        <Settings className="mr-2 h-4 w-4" /> Settings
+                      </Button>
                       <Link to="/support" className="block px-3 py-2 text-sm font-medium">Help &amp; support</Link>
                       <Button
                         variant="ghost"

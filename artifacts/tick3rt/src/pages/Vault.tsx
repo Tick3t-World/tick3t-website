@@ -161,11 +161,16 @@ const Vault = () => {
     const value = window.prompt("Enter your USD asking price");
     if (value === null) return;
     const askingPrice = Number(value);
-    if (!Number.isFinite(askingPrice) || askingPrice <= 0) {
-      toast({ title: "Enter a positive asking price", variant: "destructive" });
+    if (!/^\d+(?:\.\d{1,2})?$/.test(value.trim()) || askingPrice <= 0 || askingPrice > 99999999.99) {
+      toast({ title: "Enter a positive USD price with up to two decimal places", variant: "destructive" });
       return;
     }
     try {
+      const preview = await api<{ platformFeeAmount: number; recipientAmount: number; currency: string; askingPrice: number }>(
+        "/marketplace/resale-preview", { askingPrice },
+      );
+      if (preview.currency !== "USD" || preview.askingPrice !== askingPrice) throw new Error("Fee preview unavailable");
+      if (!window.confirm(`List at $${askingPrice.toFixed(2)} USD?\nPlatform fee $${preview.platformFeeAmount.toFixed(2)}\nEstimated proceeds if sold at this price $${preview.recipientAmount.toFixed(2)}`)) return;
       await api("/marketplace/listings", { ticketId, askingPrice });
       setRevision(current => current + 1);
       toast({ title: "Ticket listed on the marketplace" });
