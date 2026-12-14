@@ -15,6 +15,7 @@ import { Calendar, MapPin, Users, Clock, Heart, Minus, Plus, ChevronLeft, Shield
 import { useToast } from "@/hooks/use-toast";
 import { useNavigate } from "react-router-dom";
 import { api, useAuth } from "@/contexts/AuthContext";
+import { useAccountList } from "@/contexts/useAccountList";
 import { useWaitlist } from "@/contexts/WaitlistContext";
 import SmileTicketCheckout from "@/components/SmileTicketCheckout";
 import { claimFreeTickets, getPurchasedTicketStatus } from "@/lib/ticketPurchases";
@@ -45,35 +46,25 @@ const EventDetails = ({ publishedEvent }: { publishedEvent: PublishedEventRecord
   const { toast } = useToast();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { entries, join, leave } = useWaitlist();
+  const { entries, join, leave, state: waitlist } = useWaitlist();
   const id = publishedEvent.id;
   const [serverEvent, setPublishedEvent] = useState(publishedEvent);
   const [serverAvailable, setServerAvailable] = useState<number | null>(null);
   const event = { ...serverEvent, available: serverAvailable ?? serverEvent.available };
   const waitlistEntry = entries[id];
-  const [waitlistCount, setWaitlistCount] = useState(event.waitlistCount ?? 0);
+  const [waitlistCount, setWaitlistCount] = useState(event.waitlistCount);
   const [waitlistBusy, setWaitlistBusy] = useState(false);
   const resaleAvailable = event.resaleAvailable ?? 0;
   const resaleFromPrice = event.resaleFromPrice ?? 0;
 
   const [quantity, setQuantity] = useState(1);
   const [selectedTier, setSelectedTier] = useState("general");
-  const [liked, setLiked] = useState(false);
-  useEffect(() => {
-    setLiked(false);
-    if (!user) return;
-    let active = true;
-    api<string[]>("/users/me/saved-events").then(ids => {
-      if (active) setLiked(ids.includes(id));
-    }).catch(() => {});
-    return () => { active = false; };
-  }, [user?.id, id]);
-
+  const saved = useAccountList<string>(user?.id, "/users/me/saved-events", value => typeof value === "string");
+  const liked = saved.rows.includes(id);
   const toggleSaved = async () => {
     if (!user) { navigate("/auth"); return; }
     try {
-      await api(`/users/me/saved-events/${encodeURIComponent(id)}`, undefined, liked ? "DELETE" : "PUT");
-      setLiked(!liked);
+      await saved.change(() => api(`/users/me/saved-events/${encodeURIComponent(id)}`, undefined, liked ? "DELETE" : "PUT"));
     } catch {
       toast({ title: "Could not update saved events", variant: "destructive" });
     }
@@ -151,15 +142,15 @@ const EventDetails = ({ publishedEvent }: { publishedEvent: PublishedEventRecord
     try {
       if (waitlistEntry) {
         await leave(id);
-        setWaitlistCount(count => Math.max(0, count - 1));
       } else {
         const entry = await join(id);
-        setWaitlistCount(count => Math.max(entry.position, count + 1));
         toast({ title: `You joined the waitlist at position ${entry.position}` });
       }
     } catch (error) {
       toast({ variant: "destructive", title: "Could not update your waitlist", description: error instanceof Error ? error.message : undefined });
     } finally {
+      setWaitlistCount(undefined);
+      void getPublishedEvent(id).then(updated => setWaitlistCount(updated?.waitlistCount)).catch(() => {});
       setWaitlistBusy(false);
     }
   };
@@ -492,6 +483,10 @@ const EventDetails = ({ publishedEvent }: { publishedEvent: PublishedEventRecord
                         <ShoppingBag className="h-4 w-4 mr-2" />
                         Browse Resale ({resaleAvailable} available)
                       </Button>
+                    ) : waitlist.status !== "ready" ? (
+                      <Button disabled={waitlist.status === "loading"} onClick={waitlist.retry}>
+                        {waitlist.status === "loading" ? "Checking waitlist…" : "Retry waitlist"}
+                      </Button>
                     ) : waitlistEntry ? (
                       /* ── Already on waitlist — confirmation state ── */
                       <div className="rounded-xl border border-primary/25 bg-primary/5 p-4 space-y-2 text-center">
@@ -500,7 +495,7 @@ const EventDetails = ({ publishedEvent }: { publishedEvent: PublishedEventRecord
                           You're #{waitlistEntry.position} on the waitlist
                         </p>
                         <p className="text-xs text-muted-foreground leading-relaxed">
-                          {waitlistCount.toLocaleString()} people on the waitlist.
+                          {waitlistCount != null && `${waitlistCount.toLocaleString()} people on the waitlist.`}
                         </p>
                         <button
                           disabled={waitlistBusy} onClick={() => void handleJoinWaitlist()}
@@ -516,7 +511,7 @@ const EventDetails = ({ publishedEvent }: { publishedEvent: PublishedEventRecord
                         disabled={waitlistBusy} onClick={() => void handleJoinWaitlist()}
                       >
                         <ListOrdered className="h-4 w-4" />
-                        Join the waitlist{waitlistCount > 0 ? ` · ${waitlistCount.toLocaleString()} waiting` : ""}
+                        Join the waitlist{waitlistCount && waitlistCount > 0 ? ` · ${waitlistCount.toLocaleString()} waiting` : ""}
                       </Button>
                     )
                   ) : selectedTierData.price === 0 && (
@@ -549,9 +544,9 @@ const EventDetails = ({ publishedEvent }: { publishedEvent: PublishedEventRecord
 
                   {/* Actions row */}
                   <div className="flex gap-2">
-                    <Button variant="outline" className="flex-1" onClick={() => void toggleSaved()}>
+                    <Button variant="outline" className="flex-1" disabled={saved.state.status === "loading"} onClick={saved.state.status === "error" ? saved.state.retry : () => void toggleSaved()}>
                       <Heart className={`h-4 w-4 mr-1 ${liked ? "fill-red-500 text-red-500" : ""}`} />
-                      {liked ? "Saved" : "Save"}
+                      {saved.state.status === "error" ? "Retry saved events" : saved.state.status === "loading" ? "Checking…" : liked ? "Saved" : "Save"}
                     </Button>
                     {isAttending ? (
                       <Button

@@ -23,8 +23,8 @@ import {
 
 const UserDashboard = () => {
   const { user } = useAuth();
-  const { organizers } = useFollow();
-  const { entries: waitlistEntries, leave: leaveWaitlist } = useWaitlist();
+  const { organizers, state: follows } = useFollow();
+  const { state: waitlist, entries: waitlistEntries, leave: leaveWaitlist } = useWaitlist();
   const { toast } = useToast();
 
   const [editing, setEditing] = useState(false);
@@ -174,7 +174,7 @@ const UserDashboard = () => {
               </span>
             )}
           </div>
-          {followedOrganizers.length > 0 ? (
+          {follows.status === "loading" ? <p>Checking following…</p> : follows.status === "error" ? <Button variant="outline" onClick={follows.retry}>Retry following</Button> : followedOrganizers.length > 0 ? (
             <div className="flex gap-4 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-none">
               {followedOrganizers.map((org) => {
                 const color = (org as any).color ?? "hsl(var(--primary))";
@@ -273,7 +273,7 @@ const UserDashboard = () => {
             )}
           </div>
 
-          {Object.keys(waitlistEntries).length === 0 ? (
+          {waitlist.status === "loading" ? <p>Checking waitlists…</p> : waitlist.status === "error" ? <Button variant="outline" onClick={waitlist.retry}>Retry waitlists</Button> : Object.keys(waitlistEntries).length === 0 ? (
             <div className="rounded-xl border border-border/60 border-dashed p-8 text-center">
               <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted mx-auto mb-3">
                 <ListOrdered className="h-5 w-5 text-muted-foreground" />

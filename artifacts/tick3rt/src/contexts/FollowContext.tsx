@@ -1,10 +1,12 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
+import { useAccountList, type ListState } from "./useAccountList";
 import { api, useAuth } from "@/contexts/AuthContext";
 import { useToast } from "@/hooks/use-toast";
 
 type FollowedOrganizer = { id: string; name: string | null; logo: string | null; verified: boolean; followerCount: number };
 
 interface FollowActions {
+  state: ListState;
   following: string[];
   organizers: FollowedOrganizer[];
   isFollowing: (orgId: string) => boolean;
@@ -16,31 +18,23 @@ const FollowContext = createContext<FollowActions | null>(null);
 
 export function FollowProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  return <AccountFollows key={user?.id ?? "guest"} signedIn={!!user}>{children}</AccountFollows>;
+  return <AccountFollows key={user?.id ?? "guest"} account={user?.id}>{children}</AccountFollows>;
 }
 
-function AccountFollows({ children, signedIn }: { children: ReactNode; signedIn: boolean }) {
-  const [organizers, setOrganizers] = useState<FollowedOrganizer[]>([]);
+function AccountFollows({ children, account }: { children: ReactNode; account?: string }) {
+  const { rows: organizers, state, change } = useAccountList<FollowedOrganizer>(
+    account, "/users/me/following", row => !!row.id,
+  );
   const { toast } = useToast();
-  const reload = useCallback(() => api<FollowedOrganizer[]>("/users/me/following"), []);
-  useEffect(() => {
-    if (!signedIn) return;
-    let active = true;
-    reload().then(rows => { if (active) setOrganizers(rows); }).catch(() => {});
-    return () => { active = false; };
-  }, [signedIn, reload]);
-
   function changeFollow(id: string, method: "PUT" | "DELETE") {
-    if (!signedIn) return;
-    api(`/users/me/following/${encodeURIComponent(id)}`, undefined, method)
-      .then(reload)
-      .then(setOrganizers)
-      .catch(() => toast({ title: "Could not update followed organizers", variant: "destructive" }));
+    if (!account) return;
+    void change(() => api(`/users/me/following/${encodeURIComponent(id)}`, undefined, method))
+      .catch(() => toast({ title: "Could not confirm follow status", variant: "destructive" }));
   }
 
   const following = organizers.map(organizer => organizer.id);
   return <FollowContext.Provider value={{
-    following, organizers, isFollowing: id => following.includes(id),
+    state, following, organizers, isFollowing: id => following.includes(id),
     follow: id => changeFollow(id, "PUT"), unfollow: id => changeFollow(id, "DELETE"),
   }}>{children}</FollowContext.Provider>;
 }

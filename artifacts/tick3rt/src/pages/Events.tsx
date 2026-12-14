@@ -21,7 +21,7 @@ const Events = () => {
   const [priceFilter, setPriceFilter] = useState("All");
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const { user } = useAuth();
-  const { following } = useFollow();
+  const { following, state: follows } = useFollow();
   const [events, setEvents] = useState<ReturnType<typeof eventCardDetails>[]>([]);
   const [catalogueError, setCatalogueError] = useState(false);
 
@@ -242,6 +242,7 @@ const Events = () => {
 
 
         {/* "For You" section — shown when user follows at least one organiser */}
+        {follows.status === "error" && <button onClick={follows.retry}>Retry followed organizers</button>}
         {forYouEvents.length > 0 && (
           <div className="mb-8 space-y-4">
             <div className="flex items-center justify-between">

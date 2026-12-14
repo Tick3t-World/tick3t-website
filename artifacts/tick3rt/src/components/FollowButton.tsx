@@ -15,11 +15,17 @@ interface FollowButtonProps {
 
 const FollowButton = ({ organizerId, variant = "button", className }: FollowButtonProps) => {
   const { user } = useAuth();
-  const { isFollowing, follow, unfollow } = useFollow();
+  const { state, isFollowing, follow, unfollow } = useFollow();
   const navigate = useNavigate();
   const { toast } = useToast();
 
   if (!organizerId) return null;
+  if (state.status !== "ready") return (
+    <Button size="sm" variant="outline" disabled={state.status === "loading"}
+      onClick={e => { e.stopPropagation(); e.preventDefault(); state.retry(); }}>
+      {state.status === "error" ? "Retry follow status" : "Checking…"}
+    </Button>
+  );
   const following = isFollowing(organizerId);
 
   const handleClick = (e: React.MouseEvent) => {

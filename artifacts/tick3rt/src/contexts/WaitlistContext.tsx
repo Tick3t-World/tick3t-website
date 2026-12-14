@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
+import { useAccountList, type ListState } from "./useAccountList";
 import { api, useAuth } from "@/contexts/AuthContext";
 
 export interface WaitlistEntry {
@@ -12,6 +13,7 @@ export interface WaitlistEntry {
 }
 
 interface WaitlistActions {
+  state: ListState;
   entries: Record<string, WaitlistEntry>;
   join: (eventId: string) => Promise<WaitlistEntry>;
   leave: (eventId: string) => Promise<void>;
@@ -21,36 +23,21 @@ const WaitlistContext = createContext<WaitlistActions | null>(null);
 
 export function WaitlistProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  return <AccountWaitlist key={user?.id ?? "guest"} signedIn={!!user}>{children}</AccountWaitlist>;
+  return <AccountWaitlist key={user?.id ?? "guest"} account={user?.id}>{children}</AccountWaitlist>;
 }
 
-function AccountWaitlist({ children, signedIn }: { children: ReactNode; signedIn: boolean }) {
-  const [entries, setEntries] = useState<Record<string, WaitlistEntry>>({});
-  useEffect(() => {
-    if (!signedIn) return;
-    let active = true;
-    api<WaitlistEntry[]>("/events/waitlist").then(rows => {
-      if (active) setEntries(current => ({ ...Object.fromEntries(rows.map(row => [row.eventId, row])), ...current }));
-    }).catch(() => {});
-    return () => { active = false; };
-  }, [signedIn]);
-
-  async function join(eventId: string) {
-    const entry = await api<WaitlistEntry>(`/events/${encodeURIComponent(eventId)}/waitlist/member`, {});
-    setEntries(current => ({ ...current, [eventId]: entry }));
-    return entry;
+function AccountWaitlist({ children, account }: { children: ReactNode; account?: string }) {
+  const { rows, state, change } = useAccountList<WaitlistEntry>(
+    account, "/events/waitlist", row => !!row.eventId,
+  );
+  const entries = Object.fromEntries(rows.map(row => [row.eventId, row]));
+  function join(eventId: string) {
+    return change(() => api<WaitlistEntry>(`/events/${encodeURIComponent(eventId)}/waitlist/member`, {}));
   }
-
-  async function leave(eventId: string) {
-    await api(`/events/${encodeURIComponent(eventId)}/waitlist/member`, undefined, "DELETE");
-    setEntries(current => {
-      const next = { ...current };
-      delete next[eventId];
-      return next;
-    });
+  function leave(eventId: string) {
+    return change(() => api<void>(`/events/${encodeURIComponent(eventId)}/waitlist/member`, undefined, "DELETE"));
   }
-
-  return <WaitlistContext.Provider value={{ entries, join, leave }}>{children}</WaitlistContext.Provider>;
+  return <WaitlistContext.Provider value={{ state, entries, join, leave }}>{children}</WaitlistContext.Provider>;
 }
 
 export function useWaitlist() {
