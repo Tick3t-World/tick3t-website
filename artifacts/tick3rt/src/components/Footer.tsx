@@ -80,15 +80,15 @@ const Footer = () => {
             <div className="mt-5 flex flex-wrap gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-muted/40 px-3 py-1 text-xs text-muted-foreground">
                 <ShieldCheck className="h-3.5 w-3.5 text-primary" />
-                Verified organizers
+                Ticket vault
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-muted/40 px-3 py-1 text-xs text-muted-foreground">
                 <Zap className="h-3.5 w-3.5 text-primary" />
-                Instant delivery
+                Digital tickets
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-muted/40 px-3 py-1 text-xs text-muted-foreground">
                 <Globe className="h-3.5 w-3.5 text-primary" />
-                Global marketplace
+                Ticket resale
               </span>
             </div>
           </div>

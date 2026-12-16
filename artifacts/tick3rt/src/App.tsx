@@ -1,3 +1,4 @@
+import Support from "./pages/Support";
 
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -48,6 +49,7 @@ const App = () => (
             <Routes>
               <Route path="/" element={<Index />} />
               <Route path="/events" element={<Events />} />
+              <Route path="/support" element={<ProtectedRoute><Support /></ProtectedRoute>} />
               <Route path="/marketplace" element={<Marketplace />} />
               <Route path="/marketplace/usernames" element={<UsernameMarketplace />} />
               <Route path="/marketplace/gift-cards-vouchers" element={<GiftCards />} />

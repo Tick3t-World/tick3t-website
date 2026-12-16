@@ -1,29 +1,23 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { CheckCircle, Calendar, MapPin, DollarSign, Palette, Users } from "lucide-react";
-import PaymentMethodMark from "./pricing/PaymentMethodMark";
-import Tick3tMark from "./Tick3tMark";
+import PaymentMethodsSelector from "./pricing/PaymentMethodsSelector";
+import type { PricingData } from "./EventPricingStep";
 import type { TicketFeaturesConfig } from "./TicketFeatures";
 
 interface EventReviewStepProps {
   eventData: any;
   ticketDesign: any;
-  generationConfig: any;
   ticketFeatures: TicketFeaturesConfig;
-  pricingData: any;
-  onComplete: () => void | Promise<void>;
+  pricingData: PricingData;
 }
 
 const EventReviewStep = ({ 
   eventData, 
   ticketDesign, 
-  generationConfig, 
   ticketFeatures,
   pricingData, 
-  onComplete 
 }: EventReviewStepProps) => {
   return (
     <div className="space-y-6">
@@ -78,61 +72,21 @@ const EventReviewStep = ({
                 <span className="text-muted-foreground">Currency:</span>
                 <p className="font-medium">{pricingData.currency}</p>
               </div>
-              <div>
-                <span className="text-muted-foreground">Price:</span>
-                <p className="font-medium">{pricingData.currency === 'USD' ? '$' : ''}{pricingData.price}</p>
-              </div>
-              {pricingData.earlyBirdPrice && (
-                <>
-                  <div>
-                    <span className="text-muted-foreground">Early Bird:</span>
-                    <p className="font-medium">{pricingData.currency === 'USD' ? '$' : ''}{pricingData.earlyBirdPrice}</p>
-                  </div>
-                  <div>
-                    <span className="text-muted-foreground">Early Bird Deadline:</span>
-                    <p className="font-medium">{new Date(pricingData.earlyBirdDeadline).toLocaleString()}</p>
-                  </div>
-                </>
-              )}
+              {pricingData.price && <p>General admission · {pricingData.generalQuantity} × {pricingData.price}
+                {pricingData.generalSaleStartsAt && ' · Opens ' + new Date(pricingData.generalSaleStartsAt).toLocaleString()}
+                {pricingData.generalSaleEndsAt && ' · Closes ' + new Date(pricingData.generalSaleEndsAt).toLocaleString()}</p>}
+              {pricingData.ticketTiers.map(tier => <p key={tier.id}>{tier.name} · {tier.quantity} × {tier.price}
+                {tier.saleStartsAt && ' · Opens ' + new Date(tier.saleStartsAt).toLocaleString()}
+                {tier.saleEndsAt && ' · Closes ' + new Date(tier.saleEndsAt).toLocaleString()}</p>)}
+              {pricingData.earlyBirdPrice && <p>Early Bird · {pricingData.earlyBirdQuantity} × {pricingData.earlyBirdPrice} until {new Date(pricingData.earlyBirdDeadline).toLocaleString()}</p>}
             </div>
-            <div className="mt-3">
-              <span className="text-muted-foreground text-sm">Payment Methods:</span>
-              <div className="flex flex-wrap gap-2 mt-1">
-                {pricingData.acceptedPayments.map((method: string) => (
-                  <Badge key={method} variant="secondary" className="gap-1.5 text-xs">
-                    <PaymentMethodMark methodId={method} className="h-3.5 w-3.5" compact />
-                    {method === "Credit Card" ? "Credit/Debit Card" : method}
-                  </Badge>
-                ))}
-              </div>
-            </div>
+            <div className="mt-3"><PaymentMethodsSelector /></div>
           </div>
-
           <Separator />
 
-          {/* Generation Method */}
-          <div>
-            <h3 className="font-semibold mb-3 flex items-center gap-2">
-              <Tick3tMark className="h-4 w-4" />
-              Ticket Generation
-            </h3>
-            <div className="text-sm">
-              <span className="text-muted-foreground">Method:</span>
-              <p className="font-medium capitalize">{generationConfig.method} Generation</p>
-              {generationConfig.method === 'batch' && generationConfig.batchSize && (
-                <p className="text-muted-foreground text-xs mt-1">Batch size: {generationConfig.batchSize}</p>
-              )}
-              {generationConfig.method === 'realtime' && (
-                <p className="text-muted-foreground text-xs mt-1">Buffer: {generationConfig.realtimeBuffer || 5} tickets</p>
-              )}
-              {generationConfig.method === 'limited' && (
-                <p className="text-muted-foreground text-xs mt-1">Initial release: {generationConfig.limitedQuantity || 50} tickets</p>
-              )}
-            </div>
-          </div>
-
-          <Separator />
-
+          {ticketFeatures.hasTimelock && (
+            <p>Transfers and resale unlock {ticketFeatures.timelockHours} hours after each acquisition.</p>
+          )}
           {/* Purchase limits */}
           <div>
             <h3 className="font-semibold mb-3 flex items-center gap-2">
@@ -159,7 +113,7 @@ const EventReviewStep = ({
             </h3>
             <div className="text-sm">
               <span className="text-muted-foreground">Template:</span>
-              <p className="font-medium">{ticketDesign.template || 'Custom Design'}</p>
+              <p className="font-medium">{ticketDesign.templateName || ticketDesign.customLayout || 'Standard ticket'}</p>
               {ticketDesign.backgroundImage && (
                 <p className="text-muted-foreground text-xs mt-1">Custom background image applied</p>
               )}
@@ -168,23 +122,6 @@ const EventReviewStep = ({
         </CardContent>
       </Card>
 
-      {/* Final Actions */}
-      <Card className="border-green-200 dark:border-green-800 bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-900/20 dark:to-emerald-900/20">
-        <CardContent className="p-6 text-center">
-          <h3 className="text-xl font-bold mb-2">Ready to Launch!</h3>
-          <p className="text-muted-foreground mb-6">
-            Your event is configured and ready to go live. Once published, tickets will be available for purchase.
-          </p>
-          <Button 
-            onClick={onComplete}
-            size="lg"
-            className="bg-gradient-to-r from-green-500 to-emerald-500 hover:from-green-600 hover:to-emerald-600 text-white px-8"
-          >
-            <CheckCircle className="h-5 w-5 mr-2" />
-            Publish Event
-          </Button>
-        </CardContent>
-      </Card>
     </div>
   );
 };

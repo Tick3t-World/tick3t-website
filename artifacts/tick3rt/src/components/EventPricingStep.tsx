@@ -2,10 +2,9 @@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+
 import { Button } from "@/components/ui/button";
-import { DollarSign, Calendar, Info, Plus, Trash2, ArrowUp, ArrowDown } from "lucide-react";
-import { TicketGenerationConfig } from "./TicketGenerationMethods";
+import { DollarSign, Calendar, Plus, Trash2, ArrowUp, ArrowDown } from "lucide-react";
 import CurrencySelector from "./pricing/CurrencySelector";
 import PaymentMethodsSelector from "./pricing/PaymentMethodsSelector";
 
@@ -15,6 +14,8 @@ export interface EditableTicketTier {
   description: string;
   price: string;
   quantity: string;
+  saleStartsAt?: string;
+  saleEndsAt?: string;
 }
 
 export interface PricingData {
@@ -22,17 +23,19 @@ export interface PricingData {
   price: string;
   earlyBirdPrice: string;
   earlyBirdDeadline: string;
-  acceptedPayments: string[];
+  generalQuantity: string;
+  generalSaleStartsAt?: string;
+  generalSaleEndsAt?: string;
+  earlyBirdQuantity: string;
   ticketTiers: EditableTicketTier[];
 }
 
 interface EventPricingStepProps {
   pricingData: PricingData;
   onPricingChange: (data: PricingData) => void;
-  generationConfig: TicketGenerationConfig;
 }
 
-const EventPricingStep = ({ pricingData, onPricingChange, generationConfig }: EventPricingStepProps) => {
+const EventPricingStep = ({ pricingData, onPricingChange }: EventPricingStepProps) => {
   const handleChange = (field: keyof PricingData, value: string | string[]) => {
     onPricingChange({
       ...pricingData,
@@ -83,7 +86,7 @@ const EventPricingStep = ({ pricingData, onPricingChange, generationConfig }: Ev
           />
           
           <div className="space-y-2">
-            <Label htmlFor="price" className="text-sm font-medium">Ticket Price *</Label>
+            <Label htmlFor="price" className="text-sm font-medium">General admission price</Label>
             <div className="relative">
               <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground">
                 {getCurrencySymbol(pricingData.currency || 'USD')}
@@ -91,7 +94,7 @@ const EventPricingStep = ({ pricingData, onPricingChange, generationConfig }: Ev
               <Input
                 id="price"
                 type="number"
-                placeholder="99.00"
+                placeholder="Enter 0 for free admission" min="0"
                 value={pricingData.price}
                 onChange={(e) => handleChange('price', e.target.value)}
                 className="h-11 pl-8"
@@ -101,6 +104,20 @@ const EventPricingStep = ({ pricingData, onPricingChange, generationConfig }: Ev
           </div>
         </div>
 
+        <Label htmlFor="generalQuantity">General admission quantity</Label>
+        <Input id="generalQuantity" type="number" min="1" step="1" value={pricingData.generalQuantity}
+          onChange={event => handleChange("generalQuantity", event.target.value)} />
+        <p className="text-sm text-muted-foreground">For custom ticket types only, leave general admission blank. Each quantity adds to event capacity.</p>
+        <p className="text-sm text-muted-foreground">Sale dates use your local time ({Intl.DateTimeFormat().resolvedOptions().timeZone}). Leave them blank to sell from publication until the event starts.</p>
+        <div className="grid gap-3 md:grid-cols-2">
+          {(["generalSaleStartsAt", "generalSaleEndsAt"] as const).map(field => (
+            <div key={field} className="space-y-1">
+              <Label htmlFor={field}>General admission {field === "generalSaleStartsAt" ? "opens" : "closes"}</Label>
+              <Input id={field} type="datetime-local" value={pricingData[field] ?? ""}
+                onChange={e => handleChange(field, e.target.value)} />
+            </div>
+          ))}
+        </div>
         <div className="space-y-3 border-t pt-6">
           <div className="flex items-center justify-between gap-3">
             <div>
@@ -141,6 +158,13 @@ const EventPricingStep = ({ pricingData, onPricingChange, generationConfig }: Ev
                   <Label htmlFor={`tier-quantity-${tier.id}`}>Quantity *</Label>
                   <Input id={`tier-quantity-${tier.id}`} type="number" min="1" step="1" value={tier.quantity} onChange={(e) => updateTier(index, "quantity", e.target.value)} />
                 </div>
+                {(["saleStartsAt", "saleEndsAt"] as const).map(field => (
+                  <div key={field} className="space-y-1">
+                    <Label htmlFor={field + tier.id}>{field === "saleStartsAt" ? "Sales open" : "Sales close"}</Label>
+                    <Input id={field + tier.id} type="datetime-local" value={tier[field] ?? ""}
+                      onChange={e => updateTier(index, field, e.target.value)} />
+                  </div>
+                ))}
               </div>
               <div className="flex justify-end gap-1">
                 <Button type="button" variant="ghost" size="icon" aria-label="Move ticket type up" disabled={index === 0} onClick={() => moveTier(index, -1)}><ArrowUp className="h-4 w-4" /></Button>
@@ -185,44 +209,26 @@ const EventPricingStep = ({ pricingData, onPricingChange, generationConfig }: Ev
           </div>
         </div>
 
-        <PaymentMethodsSelector
-          selectedMethods={pricingData.acceptedPayments}
-          onChange={(methods) => handleChange('acceptedPayments', methods)}
-        />
-
-        {generationConfig.method === 'realtime' && (
-          <div className="bg-gradient-to-r from-orange-50 to-yellow-50 dark:from-orange-900/20 dark:to-yellow-900/20 p-4 rounded-lg">
-            <div className="flex items-start gap-2">
-              <Info className="h-4 w-4 text-orange-500 mt-0.5 flex-shrink-0" />
-              <div className="text-sm">
-                <div className="font-medium mb-1">Real-time Generation Pricing</div>
-                <div className="text-muted-foreground">
-                  With real-time generation, you don't need to set a fixed ticket limit. Tickets will be created as customers purchase them, allowing for flexible pricing and unlimited sales potential.
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
+        <Label htmlFor="earlyBirdQuantity">Early-bird quantity</Label>
+        <Input id="earlyBirdQuantity" type="number" min="1" step="1" value={pricingData.earlyBirdQuantity}
+          onChange={event => handleChange("earlyBirdQuantity", event.target.value)} />
+        <p className="text-sm text-muted-foreground">Early-bird tickets are a separate allocation. Unsold tickets expire at the deadline and do not move to general admission.</p>
+        <PaymentMethodsSelector />
 
         <div className="bg-gradient-to-r from-green-50 to-emerald-50 dark:from-green-900/20 dark:to-emerald-900/20 p-4 rounded-lg">
           <div className="text-sm">
             <div className="mb-2 flex items-center gap-2 font-medium">
               <DollarSign className="h-4 w-4 text-green-600 dark:text-green-400" />
-              Revenue Summary
+              Ticket inventory
             </div>
             <div className="space-y-1 text-muted-foreground">
-              <div>Base price: {getCurrencySymbol(pricingData.currency || 'USD')}{pricingData.price || '0.00'}</div>
+              {pricingData.price && <div>General admission · {pricingData.generalQuantity} × {pricingData.currency} {pricingData.price}</div>}
               {pricingData.earlyBirdPrice && (
                 <div>Early bird: {getCurrencySymbol(pricingData.currency || 'USD')}{pricingData.earlyBirdPrice}</div>
               )}
               {pricingData.ticketTiers.map((tier) => (
                 <div key={tier.id}>{tier.name || "Unnamed type"}: {getCurrencySymbol(pricingData.currency || 'USD')}{tier.price || "0.00"} · {tier.quantity || "0"} tickets</div>
               ))}
-              <div className="pt-2 border-t">
-                <Badge variant="outline" className="text-xs">
-                  {pricingData.acceptedPayments.length} payment method{pricingData.acceptedPayments.length !== 1 ? 's' : ''} accepted
-                </Badge>
-              </div>
             </div>
           </div>
         </div>

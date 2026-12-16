@@ -46,7 +46,7 @@ const CreateEvent = () => {
             Create Your Event
           </h1>
           <p className="text-lg sm:text-xl text-muted-foreground max-w-2xl mx-auto px-4">
-            Design unique NFT tickets and bring your vision to life
+            Set up your event and ticket tiers
           </p>
         </div>
 
@@ -60,7 +60,7 @@ const CreateEvent = () => {
                 Event Created Successfully!
               </h2>
               <p className="text-muted-foreground mb-4 sm:mb-6 text-sm sm:text-base">
-                Your event has been published to the blockchain. Tickets are now available for purchase.
+                Your event has been published to Tick3t.
               </p>
               <div className="bg-green-50 dark:bg-green-900/20 p-3 sm:p-4 rounded-lg">
                 <p className="text-xs sm:text-sm text-green-700 dark:text-green-300">

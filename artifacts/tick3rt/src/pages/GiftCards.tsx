@@ -1,3 +1,6 @@
+import CheckoutRecovery from '@/components/CheckoutRecovery';
+import { durableCheckoutKey } from '@/components/retailCheckoutKey';
+import RetailCheckoutStatus from '@/components/RetailCheckoutStatus';
 import RetailOrderHistory from '@/components/RetailOrderHistory';
 import RetailVoucherWallet from '@/components/RetailVoucherWallet';
 import RetailPresentation from '@/components/RetailPresentation';
@@ -48,6 +51,7 @@ function RescheduleGift({giftId,onSaved}:{giftId:string;onSaved:()=>Promise<unkn
 export default function GiftCards({embeddedWallet=false}:{embeddedWallet?:boolean}) {
   const navigate=useNavigate();
   const [params]=useSearchParams();
+  const returnedCheckout = params.get("giftCheckout");
   const [tab, setTab] = useState(embeddedWallet?"wallet":params.get("section")==="redeem"?"redeem":"retail");
   const { user, isLoading } = useAuth();
   const wallet = useQuery({ queryKey: ["gift-wallet", user?.id], queryFn: () => api<{received: Gift[]; sent: Gift[]}>("/gifts/wallet"), enabled: !!user && tab === "wallet", retry: false, gcTime: 0 });
@@ -109,15 +113,45 @@ export default function GiftCards({embeddedWallet=false}:{embeddedWallet?:boolea
   const [quote, setQuote] = useState<{key:string;value:number;available:boolean}|null>(null);
   const [quoteError,setQuoteError]=useState<string|null>(null);
   const [quoteBusy,setQuoteBusy]=useState(false);
+  const [payment, setPayment] = useState<{ userId: string; id: string }>();
+  const [paymentError, setPaymentError] = useState<{ userId: string; message: string }>();
+  const paymentLock = useRef(false);
+  const purchase = () => ({
+    amountMinor: Math.round(Number(amount) * 100), currency: "USD", recipientEmail: recipient.trim(),
+    design: designs[design].name, message, scope,
+    ...(deliveryMode === "scheduled" && { deliveryAt: new Date(deliveryTime).toISOString() }),
+    ...(scope !== "universal" && { targetId: target }),
+  });
   const quoteKey=JSON.stringify([user?.id,amount,recipient,design,message,scope,target,deliveryMode,deliveryDate]);
   async function requestQuote() {
     if(quoteBusy || !user || !valid || !emailValid || !deliveryValid || (scope!=="universal"&&!selectedTarget))return;
     setQuoteBusy(true);setQuoteError(null);setQuote(null);
     try {
-      const result=await api<{giftValueMinor:number;paymentAvailable:boolean}>("/gifts/quote",{amountMinor:Math.round(Number(amount)*100),currency:"USD",recipientEmail:recipient.trim(),design:designs[design].name,message,scope,...(deliveryMode==="scheduled"?{deliveryAt:new Date(deliveryTime).toISOString()}:{}),...(scope==="universal"?{}:{targetId:target})});
+      const result = await api<{ giftValueMinor: number; paymentAvailable: boolean }>("/gifts/quote", purchase());
       setQuote({key:quoteKey,value:result.giftValueMinor,available:result.paymentAvailable});
     } catch {setQuoteError(quoteKey);}
     finally {setQuoteBusy(false);}
+  }
+
+  async function preparePayment() {
+    if (!user || paymentLock.current || quote?.key !== quoteKey || !quote.available || !deliveryValid) return;
+    const userId = user.id;
+    const details = purchase();
+    paymentLock.current = true;
+    setQuoteBusy(true);
+    setPaymentError(undefined);
+    try {
+      const key = await durableCheckoutKey(userId, "tick3t-gift");
+      const order = await api<{ paymentId: string }>("/gifts/retail-checkout/prepare", { kind: "tick3t", key, purchase: details });
+      if (currentUser.current === userId) setPayment({ userId, id: order.paymentId });
+    } catch (error) {
+      if (currentUser.current === userId) setPaymentError({
+        userId, message: error instanceof Error ? error.message : "Could not prepare payment.",
+      });
+    } finally {
+      paymentLock.current = false;
+      setQuoteBusy(false);
+    }
   }
 
   const [walletView, setWalletView] = useState("received");
@@ -143,6 +177,7 @@ export default function GiftCards({embeddedWallet=false}:{embeddedWallet?:boolea
         <RetailGiftCatalogue onExploreGifts={()=>setTab("multi-store")}/>
         <section className="space-y-3"><h2 className="text-xl font-bold">Shop by occasion</h2><div className="flex flex-wrap gap-2">{["Birthday","Anniversary","Congratulations","Thank you","Celebration"].map(occasion=><Button key={occasion} variant="outline" onClick={()=>{setScope("universal");setTarget("");setDesign(1);setMessage(previous=>previous.trim()?previous:occasion==="Birthday"?"Happy birthday!":occasion==="Anniversary"?"Happy anniversary!":occasion==="Congratulations"?"Congratulations!":occasion==="Thank you"?"Thank you!":"Let's celebrate!");setReview(false);setTab("gift");}}>{occasion}</Button>)}</div></section>
       </>}
+      {user && returnedCheckout && <RetailCheckoutStatus key={returnedCheckout} paymentId={returnedCheckout} userId={user.id}/>}
       {tab==="multi-store" && <Button variant="outline" onClick={()=>setTab("retail")}>Back to explore</Button>}
       {tab==="wallet" && <RetailPaymentRequests/>}
       {tab==="wallet" && <RetailVoucherWallet/>}
@@ -159,13 +194,20 @@ export default function GiftCards({embeddedWallet=false}:{embeddedWallet?:boolea
         </section>
         <Card><CardContent className="p-6 space-y-5">
           <h2 className="text-xl font-semibold">Make it personal</h2>
-          <fieldset className="space-y-2"><legend className="font-medium text-sm">Gift type</legend>{[{id:"universal",label:"Tick3t gift card"},{id:"organizer",label:"Organizer gift card"},{id:"event",label:"Gift an event"}].map(t=><label key={t.id} className="flex items-center gap-3 rounded-xl border p-3 text-sm"><input type="radio" name="gift-type" checked={scope===t.id} onChange={()=>{setScope(t.id);setTarget('');}}/>{t.label}</label>)}{scope!=="universal"&&<div className="space-y-2">{!user?<Link to="/auth" className="underline">Sign in to browse gifts</Link>:catalogue.isPending?<p role="status">Loading catalogue…</p>:catalogue.isError?<Button variant="outline" onClick={()=>catalogue.refetch()}>Retry catalogue</Button>:options.length?<><Label htmlFor="gift-target">Choose {scope==="event"?"an event":"an organizer"}</Label><select id="gift-target" className="w-full rounded-md border bg-background p-3" value={target} onChange={e=>setTarget(e.target.value)}><option value="">Select an option</option>{options.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></>:<p>No upcoming options found.</p>}<p className="text-sm text-muted-foreground">Catalogue preview only. Restricted gift purchases are not yet available.</p></div>}</fieldset>
+          <fieldset className="space-y-2"><legend className="font-medium text-sm">Gift type</legend>{[{id:"universal",label:"Tick3t gift card"},{id:"organizer",label:"Organizer gift card"},{id:"event",label:"Gift an event"}].map(t=><label key={t.id} className="flex items-center gap-3 rounded-xl border p-3 text-sm"><input type="radio" name="gift-type" checked={scope===t.id} onChange={()=>{setScope(t.id);setTarget('');}}/>{t.label}</label>)}{scope!=="universal"&&<div className="space-y-2">{!user?<Link to="/auth" className="underline">Sign in to browse gifts</Link>:catalogue.isPending?<p role="status">Loading catalogue…</p>:catalogue.isError?<Button variant="outline" onClick={()=>catalogue.refetch()}>Retry catalogue</Button>:options.length?<><Label htmlFor="gift-target">Choose {scope==="event"?"an event":"an organizer"}</Label><select id="gift-target" className="w-full rounded-md border bg-background p-3" value={target} onChange={e=>setTarget(e.target.value)}><option value="">Select an option</option>{options.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select></>:<p>No upcoming options found.</p>}<p className="text-sm text-muted-foreground">The recipient can use the gift for the selected event or organizer.</p></div>}</fieldset>
           <div className="space-y-2"><Label htmlFor="gift-amount">Amount (USD)</Label><p className="text-xs text-muted-foreground">Choose an amount from $1 to $1,000.</p><div className="flex flex-wrap gap-2">{[10,25,50,100].map(n=><Button key={n} variant={amount===String(n)?"default":"outline"} onClick={()=>setAmount(String(n))}>${n}</Button>)}</div><Input id="gift-amount" inputMode="decimal" value={amount} onChange={e=>setAmount(e.target.value)} aria-invalid={!valid}/></div>
           <div className="space-y-2"><Label htmlFor="gift-recipient">Recipient email</Label>{user?.email&&<Button type="button" variant="outline" onClick={()=>setRecipient(user?.email??"")}>Send to myself</Button>}<Input id="gift-recipient" type="email" maxLength={254} value={recipient} onChange={e=>setRecipient(e.target.value)}/></div>
           <div className="space-y-2"><Label htmlFor="gift-message">Personal message (optional)</Label><textarea id="gift-message" className="w-full rounded-md border bg-background p-3" maxLength={240} value={message} onChange={e=>setMessage(e.target.value)}/><p className="text-xs text-muted-foreground">{message.length}/240</p></div>
-          <fieldset className="space-y-2"><legend className="font-medium text-sm">Delivery preference</legend><div className="flex flex-wrap gap-2">{[{id:"now",label:"Send now"},{id:"scheduled",label:"Schedule delivery"}].map(d=><Button key={d.id} type="button" variant={deliveryMode===d.id?"default":"outline"} aria-pressed={deliveryMode===d.id} onClick={()=>setDeliveryMode(d.id)}>{d.label}</Button>)}</div>{deliveryMode==="scheduled"&&<><Label htmlFor="gift-delivery">Delivery date and time ({Intl.DateTimeFormat().resolvedOptions().timeZone})</Label><Input id="gift-delivery" type="datetime-local" value={deliveryDate} onChange={e=>setDeliveryDate(e.target.value)} aria-invalid={!deliveryValid}/><p className="text-xs text-muted-foreground">Choose a future time within one year. Preview only; no delivery will be scheduled.</p></>}</fieldset>
+          <fieldset className="space-y-2"><legend className="font-medium text-sm">Delivery preference</legend><div className="flex flex-wrap gap-2">{[{id:"now",label:"Send now"},{id:"scheduled",label:"Schedule delivery"}].map(d=><Button key={d.id} type="button" variant={deliveryMode===d.id?"default":"outline"} aria-pressed={deliveryMode===d.id} onClick={()=>setDeliveryMode(d.id)}>{d.label}</Button>)}</div>{deliveryMode==="scheduled"&&<><Label htmlFor="gift-delivery">Delivery date and time ({Intl.DateTimeFormat().resolvedOptions().timeZone})</Label><Input id="gift-delivery" type="datetime-local" value={deliveryDate} onChange={e=>setDeliveryDate(e.target.value)} aria-invalid={!deliveryValid}/><p className="text-xs text-muted-foreground">Choose a delivery time between one minute and one year from now.</p></>}</fieldset>
           <Button disabled={!valid || !emailValid || !deliveryValid || (scope!=="universal"&&!selectedTarget)} className="w-full" onClick={()=>setReview(true)}>Review gift</Button>
-          {review && valid && emailValid && deliveryValid && (scope==="universal"||!!selectedTarget) && <section className="rounded-xl border p-4 space-y-3" aria-label="Gift review"><h3 className="font-semibold">Review your gift</h3><dl className="text-sm space-y-2"><div className="flex justify-between gap-3"><dt>Gift value</dt><dd>USD {Number(amount).toFixed(2)}</dd></div><div className="flex justify-between gap-3"><dt>Design</dt><dd>{designs[design].name}</dd></div>{scope!=="universal"&&selectedTarget&&<div className="flex justify-between gap-3"><dt>Gift restriction</dt><dd>{selectedTarget.name}</dd></div>}<div className="flex justify-between gap-3"><dt>Recipient</dt><dd className="break-all">{recipient.trim()}</dd></div><div className="flex justify-between gap-3"><dt>Delivery preference</dt><dd>{deliveryMode==="scheduled"?new Date(deliveryTime).toLocaleString():"After payment"}</dd></div></dl>{message && <p className="text-sm break-words">{message}</p>}<p className="text-sm text-muted-foreground">Final charges and payment methods require server confirmation.</p>{user?<Button variant="outline" disabled={quoteBusy} onClick={()=>void requestQuote()}>{quoteBusy?"Checking…":"Validate gift with Tick3t"}</Button>:<Link to="/auth" className="underline">Sign in to validate gift</Link>}{quote?.key===quoteKey&&<p role="status">Validated gift value: USD {(quote.value/100).toFixed(2)}. {quote.available?"Payment setup is not connected in this app.":"Payment is currently unavailable."}</p>}{quoteError===quoteKey&&<p role="alert">Could not validate gift. Check the amount and try again.</p>}<Button disabled className="w-full">Pay securely</Button><Button variant="ghost" onClick={()=>setReview(false)}>Close review</Button></section>}<p className="text-sm text-muted-foreground" role="status">Purchases are unavailable until secure gift card payments are connected. No payment will be taken.</p>
+          {review && valid && emailValid && deliveryValid && (scope==="universal"||!!selectedTarget) && <section className="rounded-xl border p-4 space-y-3" aria-label="Gift review"><h3 className="font-semibold">Review your gift</h3><dl className="text-sm space-y-2"><div className="flex justify-between gap-3"><dt>Gift value</dt><dd>USD {Number(amount).toFixed(2)}</dd></div><div className="flex justify-between gap-3"><dt>Design</dt><dd>{designs[design].name}</dd></div>{scope!=="universal"&&selectedTarget&&<div className="flex justify-between gap-3"><dt>Gift restriction</dt><dd>{selectedTarget.name}</dd></div>}<div className="flex justify-between gap-3"><dt>Recipient</dt><dd className="break-all">{recipient.trim()}</dd></div><div className="flex justify-between gap-3"><dt>Delivery preference</dt><dd>{deliveryMode==="scheduled"?new Date(deliveryTime).toLocaleString():"After payment"}</dd></div></dl>{message && <p className="text-sm break-words">{message}</p>}<p className="text-sm text-muted-foreground">Final charges and payment methods require server confirmation.</p>{user?<Button variant="outline" disabled={quoteBusy} onClick={()=>void requestQuote()}>{quoteBusy?"Checking…":"Validate gift with Tick3t"}</Button>:<Link to="/auth" className="underline">Sign in to validate gift</Link>}{quote?.key===quoteKey&&<p role="status">Gift value: USD {(quote.value/100).toFixed(2)}. {quote.available?"Smile&Pay sandbox is available.":"Payment is currently unavailable."}</p>}{quoteError===quoteKey&&<p role="alert">Could not validate gift. Check the amount and try again.</p>}{quote?.key===quoteKey && quote.available && payment?.userId !== user?.id &&
+            <Button disabled={quoteBusy} className="w-full" onClick={() => void preparePayment()}>Prepare Smile&Pay sandbox checkout</Button>}
+          {paymentError?.userId === user?.id && paymentError && <p role="alert">{paymentError.message}</p>}<Button variant="ghost" onClick={()=>setReview(false)}>Close review</Button></section>}
+          {user && <CheckoutRecovery key={user.id} userId={user.id} scope="tick3t-gift"
+            onRecovered={id => setPayment({ userId: user.id, id })}
+            onReset={() => { setPayment(undefined); setPaymentError(undefined); setQuote(null); }}/>}
+          {user && payment?.userId === user.id &&
+            <RetailCheckoutStatus key={payment.id} userId={user.id} paymentId={payment.id}/>}
         </CardContent></Card>
       </div>}
       {tab==="wallet" && <Card><CardContent className="p-8 space-y-3"><Wallet className="h-8 w-8"/><h2 className="text-xl font-semibold">Your gift card wallet</h2><div className="flex flex-wrap gap-2">{[{id:"received",label:"Received"},{id:"sent",label:"Sent"},{id:"history",label:"Activity"}].map(v=><Button key={v.id} variant={walletView===v.id?"default":"outline"} aria-pressed={walletView===v.id} onClick={()=>setWalletView(v.id)}>{v.label}</Button>)}</div><div className="rounded-xl border p-5 space-y-2"><h3 className="font-semibold">{walletView==="received"?"Available balances":walletView==="sent"?"Gifts you have sent":"Transaction history"}</h3>{isLoading ? <p role="status">Checking session…</p> : !user ? <Link className="underline" to="/auth">Sign in to view your gifts</Link> : wallet.isPending ? <p role="status">Loading your gifts…</p> : wallet.isError ? <div><p role="alert">Could not load gift records.</p><Button variant="outline" onClick={()=>wallet.refetch()}>Retry</Button></div> : wallet.data && <div className="space-y-3">
