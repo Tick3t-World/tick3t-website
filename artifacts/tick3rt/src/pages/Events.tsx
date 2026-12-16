@@ -50,6 +50,7 @@ const Events = () => {
     
     let matchesPrice = true;
     if (priceFilter !== "All") {
+      if (event.saleStatus === "scheduled" || event.saleStatus === "closed") return false;
       const price = Number(event.price.replace(/[^0-9.]/g, ""));
       if (priceFilter === "Under $100") matchesPrice = price < 100;
       else if (priceFilter === "$100 - $200") matchesPrice = price >= 100 && price <= 200;
@@ -269,7 +270,7 @@ const Events = () => {
                         <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
                         <div className="absolute bottom-2 left-3 right-3 flex items-end justify-between">
                           <p className="text-xs text-white/80 truncate">{event.date}</p>
-                          {event.available === 0 && (
+                          {event.available === 0 && event.saleStatus !== "scheduled" && event.saleStatus !== "closed" && (
                             <Badge className="bg-red-500/90 text-white text-[10px] shrink-0">Sold out</Badge>
                           )}
                         </div>

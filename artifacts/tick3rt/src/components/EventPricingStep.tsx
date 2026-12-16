@@ -14,6 +14,8 @@ export interface EditableTicketTier {
   description: string;
   price: string;
   quantity: string;
+  saleStartsAt?: string;
+  saleEndsAt?: string;
 }
 
 export interface PricingData {
@@ -22,6 +24,8 @@ export interface PricingData {
   earlyBirdPrice: string;
   earlyBirdDeadline: string;
   generalQuantity: string;
+  generalSaleStartsAt?: string;
+  generalSaleEndsAt?: string;
   earlyBirdQuantity: string;
   ticketTiers: EditableTicketTier[];
 }
@@ -103,7 +107,17 @@ const EventPricingStep = ({ pricingData, onPricingChange }: EventPricingStepProp
         <Label htmlFor="generalQuantity">General admission quantity</Label>
         <Input id="generalQuantity" type="number" min="1" step="1" value={pricingData.generalQuantity}
           onChange={event => handleChange("generalQuantity", event.target.value)} />
-        <p className="text-sm text-muted-foreground">Leave both general admission fields blank if you only sell custom ticket types. Each quantity adds to event capacity.</p>
+        <p className="text-sm text-muted-foreground">For custom ticket types only, leave general admission blank. Each quantity adds to event capacity.</p>
+        <p className="text-sm text-muted-foreground">Sale dates use your local time ({Intl.DateTimeFormat().resolvedOptions().timeZone}). Leave them blank to sell from publication until the event starts.</p>
+        <div className="grid gap-3 md:grid-cols-2">
+          {(["generalSaleStartsAt", "generalSaleEndsAt"] as const).map(field => (
+            <div key={field} className="space-y-1">
+              <Label htmlFor={field}>General admission {field === "generalSaleStartsAt" ? "opens" : "closes"}</Label>
+              <Input id={field} type="datetime-local" value={pricingData[field] ?? ""}
+                onChange={e => handleChange(field, e.target.value)} />
+            </div>
+          ))}
+        </div>
         <div className="space-y-3 border-t pt-6">
           <div className="flex items-center justify-between gap-3">
             <div>
@@ -144,6 +158,13 @@ const EventPricingStep = ({ pricingData, onPricingChange }: EventPricingStepProp
                   <Label htmlFor={`tier-quantity-${tier.id}`}>Quantity *</Label>
                   <Input id={`tier-quantity-${tier.id}`} type="number" min="1" step="1" value={tier.quantity} onChange={(e) => updateTier(index, "quantity", e.target.value)} />
                 </div>
+                {(["saleStartsAt", "saleEndsAt"] as const).map(field => (
+                  <div key={field} className="space-y-1">
+                    <Label htmlFor={field + tier.id}>{field === "saleStartsAt" ? "Sales open" : "Sales close"}</Label>
+                    <Input id={field + tier.id} type="datetime-local" value={tier[field] ?? ""}
+                      onChange={e => updateTier(index, field, e.target.value)} />
+                  </div>
+                ))}
               </div>
               <div className="flex justify-end gap-1">
                 <Button type="button" variant="ghost" size="icon" aria-label="Move ticket type up" disabled={index === 0} onClick={() => moveTier(index, -1)}><ArrowUp className="h-4 w-4" /></Button>

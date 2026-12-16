@@ -28,3 +28,20 @@ test('checkout availability blocks unsupported payments while preserving free re
   checkTicketOptions(tiers, { ...options, hosted: 'smilepay_sandbox' });
   assert.throws(() => checkTicketOptions([{ ...tiers[0], currency: 'GBP' }], options), /currency/);
 });
+
+test('staggered general and custom releases retain their own UTC sale windows', () => {
+  const start = new Date(Date.now() + 600000).toISOString();
+  const next = new Date(Date.now() + 1200000).toISOString();
+  const [first, second] = buildTicketTiers({ ...pricing, generalSaleStartsAt: start, generalSaleEndsAt: next,
+    ticketTiers: [{ ...pricing.ticketTiers[0], saleStartsAt: next }] }, future);
+  assert.equal(first.saleStartsAt, start);
+  assert.equal(first.saleEndsAt, next);
+  assert.equal(second.saleStartsAt, next);
+  assert.equal(second.saleEndsAt, undefined);
+});
+
+test('releases reject reversed, expired or post-event sales', () => {
+  for (const [open, close] of [[future, future], ['', new Date(0).toISOString()], ['', new Date(Date.now() + 86400000).toISOString()]]) {
+    assert.throws(() => buildTicketTiers({ ...pricing, generalSaleStartsAt: open, generalSaleEndsAt: close }, future));
+  }
+});

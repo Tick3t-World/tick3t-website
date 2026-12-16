@@ -4,15 +4,17 @@ type Pricing = {
   price: string;
   currency?: string;
   generalQuantity?: string;
+  generalSaleStartsAt?: string;
+  generalSaleEndsAt?: string;
   earlyBirdQuantity?: string;
   earlyBirdPrice?: string;
   earlyBirdDeadline?: string;
-  ticketTiers?: { name: string; description: string; price: string; quantity: string }[];
+  ticketTiers?: { name: string; description: string; price: string; quantity: string; saleStartsAt?: string; saleEndsAt?: string }[];
 };
 
 type Tier = {
   name: string; description?: string; price: number; totalSupply: number; currency: string;
-  tierType?: "early_bird"; saleEndsAt?: string;
+  tierType?: "early_bird"; saleStartsAt?: string; saleEndsAt?: string;
 };
 
 function amount(value: string) {
@@ -28,13 +30,24 @@ function quantity(value?: string) {
 
 export function buildTicketTiers(input: Pricing, date: string): Tier[] {
   const currency = input.currency || "USD";
+  function windowFor(open?: string, close?: string) {
+    const starts = open ? Date.parse(open) : Date.now();
+    const ends = Date.parse(close || date);
+    if (!(ends > Math.max(starts, Date.now()) && ends <= Date.parse(date))) {
+      throw new Error("Ticket sales must close after opening and no later than the event start.");
+    }
+    return {
+      ...(open && { saleStartsAt: new Date(starts).toISOString() }),
+      ...(close && { saleEndsAt: new Date(ends).toISOString() }),
+    };
+  }
   const tiers: Tier[] = (input.ticketTiers ?? []).map(tier => {
     if (!tier.name.trim()) throw new Error("Give each ticket type a name.");
     return { name: tier.name.trim(), description: tier.description.trim(), price: amount(tier.price),
-      totalSupply: quantity(tier.quantity), currency };
+      totalSupply: quantity(tier.quantity), ...windowFor(tier.saleStartsAt, tier.saleEndsAt), currency };
   });
-  if (input.price || input.generalQuantity || !tiers.length) {
-    tiers.unshift({ name: "General Admission", price: amount(input.price), totalSupply: quantity(input.generalQuantity), currency });
+  if (input.price || input.generalQuantity || input.generalSaleStartsAt || input.generalSaleEndsAt || !tiers.length) {
+    tiers.unshift({ name: "General Admission", price: amount(input.price), totalSupply: quantity(input.generalQuantity), ...windowFor(input.generalSaleStartsAt, input.generalSaleEndsAt), currency });
   }
   if (input.earlyBirdPrice || input.earlyBirdQuantity || input.earlyBirdDeadline) {
     const deadline = Date.parse(input.earlyBirdDeadline || "");

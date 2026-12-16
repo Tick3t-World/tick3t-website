@@ -243,7 +243,25 @@ const EventDetails = ({ publishedEvent }: { publishedEvent: PublishedEventRecord
     });
   };
 
-  if (!selectedTierData) return <><Header /><main className="container py-16"><h1>{event.title}</h1><p>Ticket tiers are unavailable.</p><Link to="/events">Browse events</Link></main><Footer /></>;
+  const nextRelease = event.nextSaleAt ? new Date(event.nextSaleAt).toLocaleString() : null;
+  if (!selectedTierData || event.saleStatus === "scheduled" || event.saleStatus === "closed") {
+    return <><Header /><main className="container max-w-2xl py-12 space-y-5">
+      {event.image && <img src={event.image} alt="" className="w-full rounded-xl object-cover max-h-72" />}
+      <h1 className="text-3xl font-semibold">{event.title}</h1>
+      <p>{[event.date, event.time, event.location].filter(Boolean).join(" · ")}</p>
+      <p>{event.description}</p>
+      <p className="font-medium">{nextRelease ? "Ticket sales open " + nextRelease : "Ticket sales are closed."}</p>
+      <div className="flex gap-3 flex-wrap">
+        <Button onClick={() => window.location.reload()}>Refresh availability</Button>
+        {resaleAvailable > 0 && <Button onClick={() => navigate("/marketplace?event=" + id)}>Browse resale</Button>}
+        <FollowButton organizerId={event.organizerId} />
+        <Button variant="outline" disabled={saved.state.status === "loading"} onClick={saved.state.status === "error" ? saved.state.retry : () => void toggleSaved()}>
+          {saved.state.status === "error" ? "Retry saved events" : saved.state.status === "loading" ? "Checking…" : liked ? "Saved" : "Save"}
+        </Button>
+      </div>
+      <Link to="/events">Browse events</Link>
+    </main><Footer /></>;
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -276,7 +294,7 @@ const EventDetails = ({ publishedEvent }: { publishedEvent: PublishedEventRecord
           <div className="absolute bottom-6 left-6 right-6 max-w-4xl">
             <div className="flex items-center gap-2 mb-3">
               <Badge className="bg-white/20 text-white border-white/30 backdrop-blur-sm">{event.category}</Badge>
-              {event.available * 10 <= event.total * 3 && event.available > 0 && (
+              {event.available * 10 <= (event.activeCapacity ?? event.total) * 3 && event.available > 0 && (
                 <Badge className="bg-red-500/90 text-white">Almost sold out</Badge>
               )}
             </div>
@@ -376,6 +394,7 @@ const EventDetails = ({ publishedEvent }: { publishedEvent: PublishedEventRecord
                     </div>
                   )}
 
+                  {nextRelease && <p className="text-sm">More tickets open {nextRelease}</p>}
                   {/* Tier selection */}
                   <div className="space-y-2">
                     <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wide">Select Ticket</h3>

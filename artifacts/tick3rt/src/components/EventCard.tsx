@@ -17,15 +17,19 @@ interface EventCardProps {
   category: string;
   available: number;
   total: number;
+  activeCapacity?: number;
+  saleStatus?: string;
 }
 
 const EventCard = ({ 
   id, title, date, location, price, image, 
-  attendees, category, available, total 
+  attendees, category, available, total, saleStatus, activeCapacity
 }: EventCardProps) => {
-  const soldOut = available === 0;
+  const paused = saleStatus === 'scheduled' || saleStatus === 'closed';
+  const soldOut = available === 0 && !paused;
+  const capacity = activeCapacity ?? total;
   const isTrending = attendees > 1000;
-  const isAlmostGone = available > 0 && available * 10 <= total * 3;
+  const isAlmostGone = available > 0 && available * 10 <= capacity * 3;
 
   // Countdown to event
   const countdown = useMemo(() => {
@@ -104,7 +108,7 @@ const EventCard = ({
           <div className="flex items-center">
             <Ticket className="h-3 w-3 lg:h-4 lg:w-4 mr-1 text-primary flex-shrink-0" />
             <span className="text-xs lg:text-sm text-muted-foreground">
-              {available}/{total}
+              {paused ? "–" : `${available}/${capacity}`}
             </span>
           </div>
           <div className="text-right">
@@ -119,7 +123,7 @@ const EventCard = ({
             className={`w-full text-xs lg:text-sm h-8 lg:h-10 ${soldOut ? "bg-amber-500 hover:bg-amber-600 text-white border-0" : ""}`}
             variant={soldOut ? "default" : "default"}
           >
-            {soldOut ? "Join Waitlist" : "Get Ticket"}
+            {paused ? "View details" : soldOut ? "Join Waitlist" : "Get Ticket"}
           </Button>
         </Link>
       </CardContent>

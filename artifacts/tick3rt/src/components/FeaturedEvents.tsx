@@ -11,7 +11,7 @@ const FeaturedEvents = () => {
   const { data, isError: loadFailed } = useQuery({ queryKey: ["published-events"], queryFn: getPublishedEvents });
   const events = (data ?? []).map(eventCardDetails);
 
-  const almostGone = events.filter(e => e.available > 0 && e.available * 10 <= e.total * 3);
+  const almostGone = events.filter(e => e.available > 0 && e.available * 10 <= (e.activeCapacity ?? e.total) * 3);
   const allAvailable = events.filter(e => e.available > 0);
 
   return (

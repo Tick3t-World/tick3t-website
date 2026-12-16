@@ -1,3 +1,4 @@
+import RevenuePayouts, { type Revenue } from "@/components/organizer/RevenuePayouts";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -17,14 +18,9 @@ import { useToast } from "@/hooks/use-toast";
 
 type Attendee = { id: string; ticketCode: string; status: string; owner?: { email: string; profile?: { displayName: string } }; ticketTier?: { name: string } };
 type EventReport = {
-  summary: { ticketsValidated: number; attendanceRate: string };
-  ticketsByTier: { tierId: string; tierName: string; totalSupply: number; remainingSupply: number }[];
+  summary: { totalRevenue: number; ticketsValidated: number; attendanceRate: string };
+  ticketsByTier: { tierId: string; tierName: string; saleStatus: string; nextSaleAt?: string | null; saleEndsAt?: string | null; totalSupply: number; remainingSupply: number }[];
 };
-type Revenue = {
-  balance: { earned: number; available: number; currency: string };
-  payouts: { id: string; amount: string; status: string; requestedAt: string }[];
-};
-
 export default function OrganizerDashboard() {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -150,23 +146,21 @@ export default function OrganizerDashboard() {
           {report.isError && <p role="alert">Event analytics could not be loaded.</p>}
           {report.data && <>
             <p>{report.data.summary.ticketsValidated} tickets checked in</p>
+            <p>Gross ticket payments credited to you · USD {report.data.summary.totalRevenue.toFixed(2)}</p>
             <ul className="divide-y rounded-lg border px-4">
-              {report.data.ticketsByTier.map(tier => <li className="py-3" key={tier.tierId}>{tier.tierName} · {tier.remainingSupply} of {tier.totalSupply} available</li>)}
+              {report.data.ticketsByTier.map(tier => <li className="py-3" key={tier.tierId}>{tier.tierName} · {tier.remainingSupply} of {tier.totalSupply} remaining
+                <p className="text-sm text-muted-foreground">
+                  {tier.nextSaleAt ? "Opens " + new Date(tier.nextSaleAt).toLocaleString()
+                    : tier.saleStatus === "open" ? "On sale" : tier.saleStatus === "sold_out" ? "Sold out" : "Closed"}
+                  {tier.saleEndsAt && " · Sales end " + new Date(tier.saleEndsAt).toLocaleString()}
+                </p></li>)}
             </ul>
           </>}
         </TabsContent>
         <TabsContent value="revenue" className="space-y-4">
           {revenue.isPending && <p>Loading payouts…</p>}
-          {revenue.isError && <p role="alert">Payouts could not be loaded.</p>}
-          {revenue.data && <>
-            <p>{revenue.data.balance.currency} {revenue.data.balance.available.toFixed(2)} available</p>
-            {revenue.data.payouts.length ? <ul className="divide-y rounded-lg border px-4">
-              {revenue.data.payouts.map(payout => <li className="py-3" key={payout.id}>
-                {new Date(payout.requestedAt).toLocaleDateString()} · {revenue.data!.balance.currency} {payout.amount} · {payout.status}
-              </li>)}
-            </ul> : <p>No payouts requested.</p>}
-            <Button asChild variant="outline"><Link to="/vault?section=payouts">Manage payout requests</Link></Button>
-          </>}
+          {revenue.isError && <p role="alert">Payouts could not be loaded. <Button variant="outline" onClick={() => void revenue.refetch()}>Retry</Button></p>}
+          {!revenue.isError && revenue.data && <RevenuePayouts {...revenue.data} />}
         </TabsContent>
         <TabsContent value="vouchers"><VoucherManagement /></TabsContent>
         <TabsContent value="settings">

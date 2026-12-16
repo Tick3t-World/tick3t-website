@@ -14,6 +14,9 @@ export type PublishedEventRecord = Omit<PublishedEvent, "ticketTiers"> & {
     quantity: number;
     available: number;
   }>;
+  saleStatus?: "open" | "closed" | "scheduled" | "sold_out";
+  nextSaleAt?: string | null;
+  activeCapacity?: number;
   featured?: boolean;
   locationCity?: string | null;
   waitlistCount?: number;
@@ -80,6 +83,8 @@ export interface PublishableEventData {
   price: string;
   totalTickets: string;
   generalQuantity?: string;
+  generalSaleStartsAt?: string;
+  generalSaleEndsAt?: string;
   earlyBirdPrice?: string;
   earlyBirdDeadline?: string;
   earlyBirdQuantity?: string;
@@ -91,6 +96,8 @@ export interface PublishableEventData {
     description: string;
     price: string;
     quantity: string;
+    saleStartsAt?: string;
+    saleEndsAt?: string;
   }>;
   ticketArtwork?: string;
   ticketDesign?: {
@@ -156,7 +163,7 @@ export function eventCardDetails(event: PublishedEventRecord) {
   return {
     ...event,
     date: [event.date, event.time].filter(Boolean).join(" • "),
-    price: event.ticketTiers?.length
+    price: event.saleStatus === "scheduled" ? "Sales scheduled" : event.saleStatus === "closed" ? "Sales closed" : event.ticketTiers?.length
       ? new Intl.NumberFormat(undefined, { style: "currency", currency: event.currency }).format(event.price)
       : "Tickets unavailable",
   };

@@ -72,8 +72,12 @@ const EventReviewStep = ({
                 <span className="text-muted-foreground">Currency:</span>
                 <p className="font-medium">{pricingData.currency}</p>
               </div>
-              {pricingData.price && <p>General admission · {pricingData.generalQuantity} × {pricingData.price}</p>}
-              {pricingData.ticketTiers.map(tier => <p key={tier.id}>{tier.name} · {tier.quantity} × {tier.price}</p>)}
+              {pricingData.price && <p>General admission · {pricingData.generalQuantity} × {pricingData.price}
+                {pricingData.generalSaleStartsAt && ' · Opens ' + new Date(pricingData.generalSaleStartsAt).toLocaleString()}
+                {pricingData.generalSaleEndsAt && ' · Closes ' + new Date(pricingData.generalSaleEndsAt).toLocaleString()}</p>}
+              {pricingData.ticketTiers.map(tier => <p key={tier.id}>{tier.name} · {tier.quantity} × {tier.price}
+                {tier.saleStartsAt && ' · Opens ' + new Date(tier.saleStartsAt).toLocaleString()}
+                {tier.saleEndsAt && ' · Closes ' + new Date(tier.saleEndsAt).toLocaleString()}</p>)}
               {pricingData.earlyBirdPrice && <p>Early Bird · {pricingData.earlyBirdQuantity} × {pricingData.earlyBirdPrice} until {new Date(pricingData.earlyBirdDeadline).toLocaleString()}</p>}
             </div>
             <div className="mt-3"><PaymentMethodsSelector /></div>
