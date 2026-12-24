@@ -5,6 +5,8 @@ import { Input } from "@/components/ui/input";
 import { Search, MapPin, Calendar, Clock, ChevronLeft, ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { getPublishedEvents } from "@/lib/publishedEvents";
 import {
   Select,
   SelectContent,
@@ -13,77 +15,51 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-const featuredEvents = [
-  {
-    id: "1",
-    title: "Tech Innovation Summit 2024",
-    description: "The biggest tech gathering of the year — keynotes, demos, and networking with industry leaders.",
-    date: "MAR 15, 2024",
-    time: "9:00 AM",
-    venue: "San Francisco Convention Center",
-    category: "Technology",
-    image: "https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=1200&h=800&fit=crop",
-  },
-  {
-    id: "4",
-    title: "Music Festival Summer",
-    description: "Three stages, 40+ artists, one unforgettable weekend in the heart of New York City.",
-    date: "MAY 20, 2024",
-    time: "3:00 PM",
-    venue: "Central Park, NYC",
-    category: "Music",
-    image: "https://images.unsplash.com/photo-1470813740244-df37b8c1edcb?w=1200&h=800&fit=crop",
-  },
-  {
-    id: "9",
-    title: "Fashion Week Showcase",
-    description: "Runway shows, designer meet-and-greets, and exclusive after-parties in Milan.",
-    date: "SEP 18, 2024",
-    time: "8:00 PM",
-    venue: "Milan Fashion District",
-    category: "Fashion",
-    image: "https://images.unsplash.com/photo-1489533119213-66a5cd877091?w=1200&h=800&fit=crop",
-  },
-];
-
-const cities = [
-  { value: "all", label: "All Cities" },
-  { value: "harare", label: "Harare" },
-  { value: "bulawayo", label: "Bulawayo" },
-  { value: "mutare", label: "Mutare" },
-  { value: "gweru", label: "Gweru" },
-  { value: "masvingo", label: "Masvingo" },
-  { value: "victoria-falls", label: "Victoria Falls" },
-];
-
 const Hero = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCity, setSelectedCity] = useState("all");
   const [currentSlide, setCurrentSlide] = useState(0);
+  const { data = [] } = useQuery({ queryKey: ["published-events"], queryFn: getPublishedEvents });
+  const cities = [
+    { value: "all", label: "All Cities" },
+    ...Array.from(new Set(data.map(event => event.locationCity?.trim()).filter((city): city is string => !!city)))
+      .sort().map(city => ({ value: city, label: city })),
+  ];
+  const featuredEvents = data.filter(event => event.featured && (selectedCity === "all" || event.locationCity === selectedCity)).slice(0, 5);
+  const slideCount = featuredEvents.length + 2;
 
   useEffect(() => {
+    if (slideCount < 2) return;
     const timer = setInterval(() => {
-      setCurrentSlide((prev) => (prev + 1) % featuredEvents.length);
+      setCurrentSlide((prev) => (prev + 1) % slideCount);
     }, 6000);
     return () => clearInterval(timer);
-  }, []);
+  }, [slideCount]);
+  useEffect(() => setCurrentSlide(0), [selectedCity, slideCount]);
 
   const event = featuredEvents[currentSlide];
 
-  const goNext = () => setCurrentSlide((prev) => (prev + 1) % featuredEvents.length);
-  const goPrev = () => setCurrentSlide((prev) => (prev - 1 + featuredEvents.length) % featuredEvents.length);
+  const goNext = () => setCurrentSlide((prev) => (prev + 1) % slideCount);
+  const goPrev = () => setCurrentSlide((prev) => (prev - 1 + slideCount) % slideCount);
 
-  const searchUrl = `/events${searchQuery || selectedCity !== "all" ? `?${searchQuery ? `search=${searchQuery}` : ""}${selectedCity !== "all" ? `${searchQuery ? "&" : ""}city=${selectedCity}` : ""}` : ""}`;
+  const params = new URLSearchParams();
+  if (searchQuery.trim()) params.set("search", searchQuery.trim());
+  if (selectedCity !== "all") params.set("city", selectedCity);
+  const searchUrl = `/events?${params}`;
 
   return (
-    <section className="relative w-full min-h-[85vh] md:min-h-[90vh] flex flex-col">
+    <section className="relative w-full min-h-[440px] md:min-h-[560px] flex flex-col bg-slate-950">
+      {currentSlide === featuredEvents.length + 1 && <div aria-hidden="true" className="pointer-events-none absolute right-8 top-32 hidden md:flex h-44 w-72 -rotate-6 flex-col justify-between rounded-2xl border border-sky-400/60 bg-sky-950 p-6 text-white shadow-2xl lg:right-[12%]">
+        <span className="text-2xl font-bold tracking-tight">Tick3t</span>
+        <span className="text-xs uppercase tracking-[0.25em] text-sky-200">Gift card</span>
+      </div>}
       {/* Background Image */}
       {featuredEvents.map((ev, i) => (
         <div
           key={ev.id}
           className={`absolute inset-0 transition-opacity duration-700 ${i === currentSlide ? "opacity-100" : "opacity-0"}`}
         >
-          <img src={ev.image} alt={ev.title} className="w-full h-full object-cover" />
+          {ev.image ? <img src={ev.image} alt={ev.title} className="w-full h-full object-cover" /> : <div aria-hidden="true" className="w-full h-full bg-gradient-to-br from-primary to-slate-900" />}
           <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/50 to-black/30" />
         </div>
       ))}
@@ -128,7 +104,7 @@ const Hero = () => {
       </div>
 
       {/* Featured Event Content */}
-      <div className="relative z-10 mt-auto px-4 pb-8 md:pb-12">
+      {event ? <div className="relative z-10 mt-auto px-4 pb-8 md:pb-12">
         <div className="max-w-4xl mx-auto">
           <div className="flex items-center gap-2 mb-3">
             <Badge className="bg-green-500/90 text-white border-0 text-xs">
@@ -162,11 +138,11 @@ const Hero = () => {
             </div>
             <div className="flex items-center gap-2">
               <MapPin className="h-4 w-4" />
-              <span>{event.venue}</span>
+              <span>{event.location}</span>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <Link to={`/event/${event.id}`}>
               <Button size="lg" className="bg-white text-black hover:bg-white/90 rounded-full px-8 font-semibold">
                 Get Tickets
@@ -180,30 +156,38 @@ const Hero = () => {
           </div>
         </div>
 
+        </div> : <div className="relative z-10 mt-auto container mx-auto px-4 pt-10 pb-6 text-white">
+        <p className="mb-3 text-sm font-medium uppercase tracking-widest text-sky-300">{currentSlide === featuredEvents.length + 1 ? "Tick3t gifts" : "Discover · Experience · Gift"}</p>
+        <h1 className="text-4xl font-bold md:text-6xl max-w-xl">{currentSlide === featuredEvents.length + 1 ? "Give an experience." : "Life happens live."}</h1>
+        <p className="mt-3 max-w-lg text-white/75">{currentSlide === featuredEvents.length + 1 ? "Explore gift cards and vouchers." : "Find your next experience or bring your own event to life."}</p>
+        <div className="mt-5 flex flex-wrap gap-3"><Button asChild><Link to={currentSlide === featuredEvents.length + 1 ? "/marketplace/gift-cards-vouchers" : "/events"}>{currentSlide === featuredEvents.length + 1 ? "Explore gift cards" : "Browse events"}</Link></Button></div>
+      </div>}
+      <div className="relative z-10 px-4 pb-6">
         {/* Slide Controls */}
-        <div className="max-w-4xl mx-auto flex items-center justify-between mt-8">
+        {slideCount > 1 && <div className="max-w-4xl mx-auto flex items-center justify-between mt-8">
           <div className="flex items-center gap-3">
-            <button onClick={goPrev} className="p-2 rounded-full border border-white/20 text-white/60 hover:text-white hover:border-white/40 transition-colors">
+            <button aria-label="Previous slide" onClick={goPrev} className="p-2 rounded-full border border-white/20 text-white/60 hover:text-white hover:border-white/40 transition-colors">
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <button onClick={goNext} className="p-2 rounded-full border border-white/20 text-white/60 hover:text-white hover:border-white/40 transition-colors">
+            <button aria-label="Next slide" onClick={goNext} className="p-2 rounded-full border border-white/20 text-white/60 hover:text-white hover:border-white/40 transition-colors">
               <ChevronRight className="h-4 w-4" />
             </button>
           </div>
 
           <div className="flex items-center gap-2">
-            {featuredEvents.map((_, i) => (
+            {Array.from({ length: slideCount }, (_, i) => (
               <button
                 key={i}
+                aria-label={`Slide ${i + 1}`}
                 onClick={() => setCurrentSlide(i)}
                 className={`transition-all duration-300 rounded-full ${i === currentSlide ? "w-8 h-2 bg-white" : "w-2 h-2 bg-white/40 hover:bg-white/60"}`}
               />
             ))}
             <span className="text-white/50 text-sm ml-3 font-mono">
-              {String(currentSlide + 1).padStart(2, "0")} / {String(featuredEvents.length).padStart(2, "0")}
+              {String(currentSlide + 1).padStart(2, "0")} / {String(slideCount).padStart(2, "0")}
             </span>
           </div>
-        </div>
+        </div>}
       </div>
     </section>
   );

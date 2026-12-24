@@ -1,67 +1,18 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { HistoryIcon, ArrowRight, X } from "lucide-react";
-
-const DRAFT_KEY = "tick3t_create_event_draft";
-const LEGACY_DRAFT_KEY = "tick3rt_create_event_draft";
-const DISMISSED_KEY = "tick3t_draft_banner_dismissed";
-const LEGACY_DISMISSED_KEY = "tick3rt_draft_banner_dismissed";
-
-function getDraftRaw(): string | null {
-  return localStorage.getItem(DRAFT_KEY) ?? localStorage.getItem(LEGACY_DRAFT_KEY);
-}
-
-function hasMeaningfulDraft(): boolean {
-  try {
-    const raw = getDraftRaw();
-    if (!raw) return false;
-    const draft = JSON.parse(raw);
-    if (!draft) return false;
-    const step = draft.currentStep ?? 1;
-    const eventData = draft.eventData ?? {};
-    return step > 1 || Object.values(eventData).some((v) => v !== "");
-  } catch {
-    return false;
-  }
-}
-
-function getDraftEventTitle(): string | null {
-  try {
-    const raw = getDraftRaw();
-    if (!raw) return null;
-    const draft = JSON.parse(raw);
-    return draft?.eventData?.title || null;
-  } catch {
-    return null;
-  }
-}
+import { useOrganizerDraft } from "./CreateEventSteps";
 
 export default function DraftEventBanner() {
   const navigate = useNavigate();
-  const [visible, setVisible] = useState(false);
-  const [draftTitle, setDraftTitle] = useState<string | null>(null);
-
-  useEffect(() => {
-    // Re-evaluate every time the component mounts (e.g. navigation back)
-    const dismissed =
-      sessionStorage.getItem(DISMISSED_KEY) === "true"
-      || sessionStorage.getItem(LEGACY_DISMISSED_KEY) === "true";
-    if (!dismissed && hasMeaningfulDraft()) {
-      setVisible(true);
-      setDraftTitle(getDraftEventTitle());
-    }
-  }, []);
-
-  if (!visible) return null;
-
-  const handleDismiss = () => {
-    // Only hide the banner for this session; do NOT clear the draft
-    sessionStorage.setItem(DISMISSED_KEY, "true");
-    sessionStorage.removeItem(LEGACY_DISMISSED_KEY);
-    setVisible(false);
-  };
+  const [dismissed, setDismissed] = useState(false);
+  const { data } = useOrganizerDraft();
+  const draft = data?.draft;
+  if (!draft || dismissed) return null;
+  const draftTitle = draft.eventData.title;
+  const handleDismiss = () => setDismissed(true);
 
   const handleContinue = () => {
     navigate("/create-event");
@@ -81,7 +32,7 @@ export default function DraftEventBanner() {
           <p className="text-xs text-blue-700 dark:text-blue-300 truncate">
             {draftTitle
               ? `"${draftTitle}" — your progress is saved`
-              : "You have an unsaved event draft — your progress is saved"}
+              : "Your event draft is saved to your Tick3t account"}
           </p>
         </div>
 

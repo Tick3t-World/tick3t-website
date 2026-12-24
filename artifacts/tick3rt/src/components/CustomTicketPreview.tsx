@@ -53,11 +53,6 @@ export const ClassicStubPreview = ({ design, title = "Event Title", date = "Even
       </div>
       {/* Stub */}
       <div className="absolute top-0 bottom-0 right-0 flex flex-col items-center justify-center gap-1.5 px-2" style={{ width: "27%" }}>
-        <div className="w-10 h-10 rounded-lg grid grid-cols-3 grid-rows-3 gap-px p-0.5" style={{ background: `${text}22`, border: `1px solid ${text}44` }}>
-          {[1,1,0,1,0,1,0,1,1].map((f, i) => (
-            <div key={i} className="rounded-[1px]" style={{ background: f ? text : "transparent" }} />
-          ))}
-        </div>
         <div className="text-[7px] font-bold tracking-widest uppercase" style={{ color: accent, writingMode: "vertical-rl" }}>ADMIT ONE</div>
       </div>
       {/* Accent line */}
@@ -117,13 +112,8 @@ export const SplitPanelPreview = ({ design, title = "Event Title", date = "Event
       </div>
       {/* Right stub */}
       <div className="absolute inset-0 left-[60%] flex flex-col items-center justify-center gap-1">
-        <div className="w-9 h-9 rounded-lg grid grid-cols-3 grid-rows-3 gap-px p-0.5" style={{ background: primary + "22", border: `1px solid ${primary}44` }}>
-          {[1,1,0,1,0,1,0,1,1].map((f, i) => (
-            <div key={i} className="rounded-[1px]" style={{ background: f ? primary : "transparent" }} />
-          ))}
-        </div>
         <div className="text-[7px] font-bold tracking-widest uppercase" style={{ color: primary }}>ADMIT 1</div>
-        <div className="text-[6px]" style={{ color: rightText + "66" }}>#TK-001</div>
+        <div className="text-[6px]" style={{ color: rightText + "66" }}>Tick3t</div>
       </div>
     </div>
   );
@@ -151,11 +141,6 @@ export const MinimalPreview = ({ design, title = "Event Title", date = "Event Da
       </div>
       {/* Right stub */}
       <div className="absolute top-5 right-0 bottom-5 flex flex-col items-center justify-center gap-1" style={{ width: "30%" }}>
-        <div className="w-9 h-9 rounded-sm border border-slate-200 grid grid-cols-3 grid-rows-3 gap-px p-0.5">
-          {[1,1,0,1,0,1,0,1,1].map((f, i) => (
-            <div key={i} className="rounded-[1px]" style={{ background: f ? "#0f172a" : "#f8fafc" }} />
-          ))}
-        </div>
         <div className="text-[7px] font-semibold tracking-widest uppercase" style={{ color: accent }}>ADMIT 1</div>
       </div>
     </div>
