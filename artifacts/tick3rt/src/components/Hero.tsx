@@ -25,22 +25,20 @@ const Hero = () => {
     ...Array.from(new Set(data.map(event => event.locationCity?.trim()).filter((city): city is string => !!city)))
       .sort().map(city => ({ value: city, label: city })),
   ];
-  const featuredEvents = data.filter(event => event.featured && (selectedCity === "all" || event.locationCity === selectedCity)).slice(0, 5);
-  const slideCount = featuredEvents.length + 2;
+  const featuredEvents = data.filter(event => event.featured).slice(0, 5);
 
   useEffect(() => {
-    if (slideCount < 2) return;
+    if (featuredEvents.length < 2) return;
     const timer = setInterval(() => {
-      setCurrentSlide((prev) => (prev + 1) % slideCount);
+      setCurrentSlide((prev) => (prev + 1) % featuredEvents.length);
     }, 6000);
     return () => clearInterval(timer);
-  }, [slideCount]);
-  useEffect(() => setCurrentSlide(0), [selectedCity, slideCount]);
+  }, [featuredEvents.length]);
 
-  const event = featuredEvents[currentSlide];
+  const event = featuredEvents[currentSlide] ?? featuredEvents[0];
 
-  const goNext = () => setCurrentSlide((prev) => (prev + 1) % slideCount);
-  const goPrev = () => setCurrentSlide((prev) => (prev - 1 + slideCount) % slideCount);
+  const goNext = () => setCurrentSlide((prev) => (prev + 1) % featuredEvents.length);
+  const goPrev = () => setCurrentSlide((prev) => (prev - 1 + featuredEvents.length) % featuredEvents.length);
 
   const params = new URLSearchParams();
   if (searchQuery.trim()) params.set("search", searchQuery.trim());
@@ -48,11 +46,7 @@ const Hero = () => {
   const searchUrl = `/events?${params}`;
 
   return (
-    <section className="relative w-full min-h-[440px] md:min-h-[560px] flex flex-col bg-slate-950">
-      {currentSlide === featuredEvents.length + 1 && <div aria-hidden="true" className="pointer-events-none absolute right-8 top-32 hidden md:flex h-44 w-72 -rotate-6 flex-col justify-between rounded-2xl border border-sky-400/60 bg-sky-950 p-6 text-white shadow-2xl lg:right-[12%]">
-        <span className="text-2xl font-bold tracking-tight">Tick3t</span>
-        <span className="text-xs uppercase tracking-[0.25em] text-sky-200">Gift card</span>
-      </div>}
+    <section className="relative w-full min-h-[65vh] flex flex-col bg-slate-950">
       {/* Background Image */}
       {featuredEvents.map((ev, i) => (
         <div
@@ -142,7 +136,7 @@ const Hero = () => {
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-3">
             <Link to={`/event/${event.id}`}>
               <Button size="lg" className="bg-white text-black hover:bg-white/90 rounded-full px-8 font-semibold">
                 Get Tickets
@@ -156,39 +150,34 @@ const Hero = () => {
           </div>
         </div>
 
-        </div> : <div className="relative z-10 mt-auto container mx-auto px-4 pt-10 pb-6 text-white">
-        <p className="mb-3 text-sm font-medium uppercase tracking-widest text-sky-300">{currentSlide === featuredEvents.length + 1 ? "Tick3t gifts" : "Discover · Experience · Gift"}</p>
-        <h1 className="text-4xl font-bold md:text-6xl max-w-xl">{currentSlide === featuredEvents.length + 1 ? "Give an experience." : "Life happens live."}</h1>
-        <p className="mt-3 max-w-lg text-white/75">{currentSlide === featuredEvents.length + 1 ? "Explore gift cards and vouchers." : "Find your next experience or bring your own event to life."}</p>
-        <div className="mt-5 flex flex-wrap gap-3"><Button asChild><Link to={currentSlide === featuredEvents.length + 1 ? "/marketplace/gift-cards-vouchers" : "/events"}>{currentSlide === featuredEvents.length + 1 ? "Explore gift cards" : "Browse events"}</Link></Button></div>
-      </div>}
-      <div className="relative z-10 px-4 pb-6">
         {/* Slide Controls */}
-        {slideCount > 1 && <div className="max-w-4xl mx-auto flex items-center justify-between mt-8">
+        {featuredEvents.length > 1 && <div className="max-w-4xl mx-auto flex items-center justify-between mt-8">
           <div className="flex items-center gap-3">
-            <button aria-label="Previous slide" onClick={goPrev} className="p-2 rounded-full border border-white/20 text-white/60 hover:text-white hover:border-white/40 transition-colors">
+            <button onClick={goPrev} className="p-2 rounded-full border border-white/20 text-white/60 hover:text-white hover:border-white/40 transition-colors">
               <ChevronLeft className="h-4 w-4" />
             </button>
-            <button aria-label="Next slide" onClick={goNext} className="p-2 rounded-full border border-white/20 text-white/60 hover:text-white hover:border-white/40 transition-colors">
+            <button onClick={goNext} className="p-2 rounded-full border border-white/20 text-white/60 hover:text-white hover:border-white/40 transition-colors">
               <ChevronRight className="h-4 w-4" />
             </button>
           </div>
 
           <div className="flex items-center gap-2">
-            {Array.from({ length: slideCount }, (_, i) => (
+            {featuredEvents.map((_, i) => (
               <button
                 key={i}
-                aria-label={`Slide ${i + 1}`}
                 onClick={() => setCurrentSlide(i)}
                 className={`transition-all duration-300 rounded-full ${i === currentSlide ? "w-8 h-2 bg-white" : "w-2 h-2 bg-white/40 hover:bg-white/60"}`}
               />
             ))}
             <span className="text-white/50 text-sm ml-3 font-mono">
-              {String(currentSlide + 1).padStart(2, "0")} / {String(slideCount).padStart(2, "0")}
+              {String(currentSlide + 1).padStart(2, "0")} / {String(featuredEvents.length).padStart(2, "0")}
             </span>
           </div>
         </div>}
-      </div>
+      </div> : <div className="relative z-10 mt-auto container mx-auto px-4 pb-12 text-white">
+        <h1 className="text-4xl font-bold md:text-6xl">Life happens live</h1>
+        <Button asChild className="mt-5"><Link to="/events">Browse events</Link></Button>
+      </div>}
     </section>
   );
 };
