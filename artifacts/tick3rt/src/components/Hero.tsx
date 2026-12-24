@@ -25,7 +25,7 @@ const Hero = () => {
     ...Array.from(new Set(data.map(event => event.locationCity?.trim()).filter((city): city is string => !!city)))
       .sort().map(city => ({ value: city, label: city })),
   ];
-  const featuredEvents = data.filter(event => event.featured && (selectedCity === "all" || event.locationCity === selectedCity)).slice(0, 4);
+  const featuredEvents = data.filter(event => event.featured && (selectedCity === "all" || event.locationCity === selectedCity)).slice(0, 5);
   const slideCount = featuredEvents.length + 2;
 
   useEffect(() => {
@@ -49,6 +49,10 @@ const Hero = () => {
 
   return (
     <section className="relative w-full min-h-[440px] md:min-h-[560px] flex flex-col bg-slate-950">
+      {currentSlide === featuredEvents.length + 1 && <div aria-hidden="true" className="pointer-events-none absolute right-8 top-32 hidden md:flex h-44 w-72 -rotate-6 flex-col justify-between rounded-2xl border border-sky-400/60 bg-sky-950 p-6 text-white shadow-2xl lg:right-[12%]">
+        <span className="text-2xl font-bold tracking-tight">Tick3t</span>
+        <span className="text-xs uppercase tracking-[0.25em] text-sky-200">Gift card</span>
+      </div>}
       {/* Background Image */}
       {featuredEvents.map((ev, i) => (
         <div
@@ -154,7 +158,7 @@ const Hero = () => {
 
         </div> : <div className="relative z-10 mt-auto container mx-auto px-4 pt-10 pb-6 text-white">
         <p className="mb-3 text-sm font-medium uppercase tracking-widest text-sky-300">{currentSlide === featuredEvents.length + 1 ? "Tick3t gifts" : "Discover · Experience · Gift"}</p>
-        <h1 className="text-4xl font-bold md:text-6xl">{currentSlide === featuredEvents.length + 1 ? "Give an experience." : "Life happens live."}</h1>
+        <h1 className="text-4xl font-bold md:text-6xl max-w-xl">{currentSlide === featuredEvents.length + 1 ? "Give an experience." : "Life happens live."}</h1>
         <p className="mt-3 max-w-lg text-white/75">{currentSlide === featuredEvents.length + 1 ? "Explore gift cards and vouchers." : "Find your next experience or bring your own event to life."}</p>
         <div className="mt-5 flex flex-wrap gap-3"><Button asChild><Link to={currentSlide === featuredEvents.length + 1 ? "/marketplace/gift-cards-vouchers" : "/events"}>{currentSlide === featuredEvents.length + 1 ? "Explore gift cards" : "Browse events"}</Link></Button></div>
       </div>}
