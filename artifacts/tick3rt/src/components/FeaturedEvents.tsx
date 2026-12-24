@@ -13,6 +13,7 @@ const FeaturedEvents = () => {
 
   const almostGone = events.filter(e => e.available > 0 && e.available * 10 <= (e.activeCapacity ?? e.total) * 3);
   const allAvailable = events.filter(e => e.available > 0);
+  if (!loadFailed && !allAvailable.length) return null;
 
   return (
     <section className="py-12 bg-muted/30">
@@ -41,9 +42,9 @@ const FeaturedEvents = () => {
         )}
 
         {/* All Events */}
-        <div className="mb-8">
+        {allAvailable.length > 0 && <div className="mb-8">
           <div className="flex items-center justify-between mb-5">
-            <h2 className="text-xl font-bold text-foreground">Trending Events</h2>
+            <h2 className="text-xl font-bold text-foreground">Upcoming Events</h2>
             <Link to="/events">
               <Button variant="outline" size="sm" className="text-xs">
                 View All
@@ -55,7 +56,7 @@ const FeaturedEvents = () => {
               <EventCard key={event.id} {...event} />
             ))}
           </div>
-        </div>
+        </div>}
 
         {/* Simple CTA */}
         <div className="text-center pt-4">
