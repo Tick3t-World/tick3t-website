@@ -46,7 +46,7 @@ const Hero = () => {
   const searchUrl = `/events?${params}`;
 
   return (
-    <section className="relative w-full min-h-[65vh] flex flex-col bg-slate-950">
+    <section className="relative w-full min-h-[440px] md:min-h-[560px] flex flex-col bg-slate-950">
       {/* Background Image */}
       {featuredEvents.map((ev, i) => (
         <div
@@ -136,7 +136,7 @@ const Hero = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <Link to={`/event/${event.id}`}>
               <Button size="lg" className="bg-white text-black hover:bg-white/90 rounded-full px-8 font-semibold">
                 Get Tickets
@@ -175,8 +175,10 @@ const Hero = () => {
           </div>
         </div>}
       </div> : <div className="relative z-10 mt-auto container mx-auto px-4 pb-12 text-white">
-        <h1 className="text-4xl font-bold md:text-6xl">Life happens live</h1>
-        <Button asChild className="mt-5"><Link to="/events">Browse events</Link></Button>
+        <p className="mb-3 text-sm font-medium uppercase tracking-widest text-sky-300">Discover · Experience · Gift</p>
+        <h1 className="text-4xl font-bold md:text-6xl">Life happens live.</h1>
+        <p className="mt-3 max-w-lg text-white/75">Find your next experience, explore gifts or bring your own event to life.</p>
+        <div className="mt-5 flex flex-wrap gap-3"><Button asChild><Link to="/events">Browse events</Link></Button><Button asChild variant="outline" className="bg-transparent text-white border-white/40"><Link to="/marketplace/gift-cards-vouchers">Explore gift cards</Link></Button></div>
       </div>}
     </section>
   );
