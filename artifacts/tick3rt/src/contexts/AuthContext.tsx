@@ -33,12 +33,13 @@ interface AuthContextProps {
   signIn: (email: string, password: string, role?: AppRole) => Promise<{ error: string | null }>;
   signUp: (input: SignUpInput) => Promise<{ error: string | null; needsConfirmation: boolean }>;
   signInWithOAuth: (provider: "google" | "apple") => Promise<{ error: string | null }>;
+  exchangeOAuthCode: (code: string) => Promise<void>;
   requestPasswordReset: (email: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   login: (email: string, password: string) => Promise<boolean>;
   register: (email: string, password: string, name: string) => Promise<boolean>;
   logout: () => void;
-  upgradeToOrganizer: () => Promise<void>;
+  upgradeToOrganizer: (businessName: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextProps | undefined>(undefined);
@@ -96,13 +97,14 @@ function mapUser(u: ServerUser): ProfileShape {
   const role = u.role?.role === "admin" ? "admin" : u.role?.role === "organizer" ? "organizer" : "user";
   return { id: u.id, email: u.email, name: u.profile?.displayName || u.email, profilePicture: u.profile?.avatarUrl || "", role, isOrganizer: role !== "user", isAdmin: role === "admin", isVerified: !!u.emailVerifiedAt };
 }
-export async function api<T>(path: string, body?: unknown): Promise<T> {
-  const accessToken = path.startsWith("/auth/") ? tokens?.accessToken : await getAccessToken();
-  const res = await fetch("/api" + path, { credentials: "same-origin", cache: "no-store", method: body === undefined ? "GET" : "POST", headers: { ...(body === undefined ? {} : {"Content-Type":"application/json"}), ...(accessToken ? {Authorization: "Bearer " + accessToken} : {}) }, ...(body === undefined ? {} : {body: JSON.stringify(body)}) });
-  if (!res.ok) { const err = await res.json().catch(() => ({})); throw new Error(err.error || "Request failed"); }
+export async function api<T>(path: string, body?: unknown, method = body === undefined ? "GET" : "POST"): Promise<T> {
+  const accessToken = !path.startsWith("/auth/") || path === "/auth/resend-verification" ? await getAccessToken() : null;
+  const res = await fetch("/api" + path, { credentials: "same-origin", cache: "no-store", method, headers: { ...(body === undefined ? {} : {"Content-Type":"application/json"}), ...(accessToken ? {Authorization: "Bearer " + accessToken} : {}) }, ...(body === undefined ? {} : {body: JSON.stringify(body)}) });
+  if (!res.ok) { const err = await res.json().catch(() => ({})); throw Object.assign(new Error(err.error || "Request failed"), { status: res.status, data: err }); }
+  if (res.status === 204) return undefined as T;
   return res.json();
 }
-export async function merchantArtworkUpload<T>(path: string, file: File): Promise<T> {
+export async function uploadArtwork<T>(path: string, file: File): Promise<T> {
   const accessToken = await getAccessToken();
   if (!accessToken) throw new Error("Authentication required");
   const body = new FormData(); body.append("file", file);
@@ -110,6 +112,7 @@ export async function merchantArtworkUpload<T>(path: string, file: File): Promis
   if (!res.ok) throw new Error("Artwork upload failed");
   return res.json();
 }
+export const merchantArtworkUpload = uploadArtwork;
 export async function merchantDraftPatch<T>(path:string,body:unknown):Promise<T>{
   const accessToken=await getAccessToken();
   if(!accessToken)throw new Error("Authentication required");
@@ -175,7 +178,20 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   const signInWithOAuth: AuthContextProps["signInWithOAuth"] = async (provider) => {
+    if (provider === "google") {
+      window.location.assign("/api/auth/web/google");
+      return { error: null };
+    }
     return { error: `${provider} sign-in is not available yet` };
+  };
+
+  const exchangeOAuthCode = async (code: string) => {
+    if (refreshInFlight) await refreshInFlight.catch(() => {});
+    const result = await withSessionLock(() => api<Tokens>("/auth/web/exchange", { code }));
+    sessionEpoch++;
+    tokens = result;
+    persist(mapUser(await api<ServerUser>("/users/me")));
+    notifySessionChange();
   };
 
   const requestPasswordReset = async (email: string) => { try { await api("/auth/forgot-password", {email}); return {error: null}; } catch (error) { return {error: errorMessage(error)}; } };
@@ -202,9 +218,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     return !error;
   };
 
-  const upgradeToOrganizer = async () => {
+  const upgradeToOrganizer = async (businessName: string) => {
     if (!user || !tokens) throw new Error("Sign in first");
-    await api("/organizers/apply", {businessName: user.name});
+    await api("/organizers/apply", { businessName: businessName.trim() });
     await refreshSession();
     persist(mapUser(await api<ServerUser>("/users/me")));
   };
@@ -219,6 +235,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     signIn,
     signUp,
     signInWithOAuth,
+    exchangeOAuthCode,
     requestPasswordReset,
     signOut,
     login,

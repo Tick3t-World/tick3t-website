@@ -9,12 +9,9 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
   DropdownMenuLabel, DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
-import { Menu, User, Calendar, ShoppingBag, LayoutDashboard, Plus, LogOut, Ticket, AtSign, ChevronDown, Home, Bell, Archive, Settings, X, Store } from "lucide-react";
-import {
-  Popover, PopoverContent, PopoverTrigger,
-} from "@/components/ui/popover";
+import { Menu, User, Calendar, ShoppingBag, LayoutDashboard, Plus, LogOut, Ticket, AtSign, ChevronDown, Home, Archive, Settings, X, Store } from "lucide-react";
+import NotificationBell from "./NotificationBell";
 import { useAuth } from "@/contexts/AuthContext";
-import { useFollow } from "@/contexts/FollowContext";
 import { useTheme } from "next-themes";
 import ThemeToggle from "@/components/ThemeToggle";
 import SettingsDialog from "@/components/SettingsDialog";
@@ -24,7 +21,6 @@ const Header = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { user, isOrganizer, logout } = useAuth();
-  const { hasUnread, clearUnread } = useFollow();
   const { theme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
@@ -153,68 +149,7 @@ const Header = () => {
 
           {user ? (
             <div className="flex items-center space-x-2">
-              {/* Notification bell — attendees only */}
-              {!isOrganizer && (
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <button
-                      onClick={clearUnread}
-                      className="relative flex h-9 w-9 items-center justify-center rounded-md hover:bg-muted transition-colors"
-                      title="Notifications"
-                    >
-                      <Bell className="h-4 w-4 text-muted-foreground" />
-                      {hasUnread && (
-                        <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-red-500 ring-2 ring-background" />
-                      )}
-                    </button>
-                  </PopoverTrigger>
-                  <PopoverContent align="end" className="w-80 p-0">
-                    <div className="flex items-center justify-between px-4 py-3 border-b">
-                      <p className="text-sm font-semibold">Notifications</p>
-                    </div>
-                    <div className="divide-y divide-border/60 max-h-72 overflow-y-auto">
-                      <div className="px-4 py-3 flex items-start gap-3">
-                        <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
-                          <Bell className="h-3.5 w-3.5 text-primary" />
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium">New event from SoundWave Ent.</p>
-                          <p className="text-xs text-muted-foreground mt-0.5">Bass Drop Festival 2025 — tickets on sale now</p>
-                          <p className="text-[11px] text-muted-foreground mt-1">2 hours ago</p>
-                        </div>
-                      </div>
-                      <div className="px-4 py-3 flex items-start gap-3">
-                        <div className="h-8 w-8 rounded-full bg-amber-500/10 flex items-center justify-center shrink-0 mt-0.5">
-                          <Ticket className="h-3.5 w-3.5 text-amber-500" />
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium">Waitlist spot available</p>
-                          <p className="text-xs text-muted-foreground mt-0.5">A ticket for Afrobeats Night just dropped</p>
-                          <p className="text-[11px] text-muted-foreground mt-1">Yesterday</p>
-                        </div>
-                      </div>
-                      <div className="px-4 py-3 flex items-start gap-3">
-                        <div className="h-8 w-8 rounded-full bg-emerald-500/10 flex items-center justify-center shrink-0 mt-0.5">
-                          <Calendar className="h-3.5 w-3.5 text-emerald-500" />
-                        </div>
-                        <div>
-                          <p className="text-sm font-medium">Reminder: Jazz in the Park</p>
-                          <p className="text-xs text-muted-foreground mt-0.5">Your event starts tomorrow at 6:00 PM</p>
-                          <p className="text-[11px] text-muted-foreground mt-1">1 day ago</p>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="px-4 py-2.5 border-t">
-                      <Link
-                        to="/events"
-                        className="text-xs text-primary hover:underline underline-offset-2 font-medium"
-                      >
-                        Browse all events →
-                      </Link>
-                    </div>
-                  </PopoverContent>
-                </Popover>
-              )}
+              {!isOrganizer && <NotificationBell key={user.id} account={user.id} />}
 
               {/* Profile dropdown */}
               <DropdownMenu>
@@ -258,6 +193,7 @@ const Header = () => {
                     </DropdownMenuItem>
                   )}
 
+                  <DropdownMenuItem asChild><Link to="/support">Help &amp; support</Link></DropdownMenuItem>
                   <DropdownMenuItem asChild><Link to="/merchants" className="flex items-center gap-2 cursor-pointer"><Store className="h-4 w-4"/><span>Merchant workspace / Register business</span></Link></DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => setSettingsOpen(true)}
@@ -290,6 +226,7 @@ const Header = () => {
 
         {/* Mobile: theme toggle + hamburger */}
         <div className="flex items-center space-x-2 md:hidden">
+          {user && !isOrganizer && <NotificationBell key={user.id} account={user.id} />}
           <ThemeToggle />
           <Sheet open={isOpen} onOpenChange={setIsOpen}>
             <SheetTrigger asChild>
@@ -409,6 +346,11 @@ const Header = () => {
                         Account
                       </div>
                       <div className="space-y-1">
+                        {!user.isVerified && (
+                          <Link to="/verify-email" onClick={() => setIsOpen(false)} className="block rounded-lg px-3 py-2.5 text-sm font-medium hover:bg-muted">
+                            Verify email
+                          </Link>
+                        )}
                         {!isOrganizer && (
                           <Link
                             to={dashboardLink}
@@ -463,6 +405,10 @@ const Header = () => {
                           <p className="text-xs text-muted-foreground truncate">{user?.email || ""}</p>
                         </div>
                       </div>
+                      <Button variant="ghost" className="w-full justify-start" onClick={() => { setIsOpen(false); setSettingsOpen(true); }}>
+                        <Settings className="mr-2 h-4 w-4" /> Settings
+                      </Button>
+                      <Link to="/support" className="block px-3 py-2 text-sm font-medium">Help &amp; support</Link>
                       <Button
                         variant="ghost"
                         onClick={handleLogout}

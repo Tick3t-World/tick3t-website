@@ -1,3 +1,5 @@
+import { uploadArtwork } from "@/contexts/AuthContext";
+import { useToast } from "@/hooks/use-toast";
 import { TicketDesignTool as Wand2, TicketPattern as Sparkles } from "./Tick3tIcons";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -15,6 +17,8 @@ import { cn } from "@/lib/utils";
 interface TicketDesignStepProps {
   eventData: any;
   design: any;
+  uploading: boolean;
+  setUploading: (busy: boolean) => void;
   onDesignChange: React.Dispatch<React.SetStateAction<any>>;
 }
 
@@ -64,7 +68,8 @@ function ColourRow({ label, value, onChange }: { label: string; value: string; o
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-const TicketDesignStep = ({ eventData, design, onDesignChange }: TicketDesignStepProps) => {
+const TicketDesignStep = ({ eventData, design, onDesignChange, uploading, setUploading }: TicketDesignStepProps) => {
+  const { toast } = useToast();
   const [openSections, setOpenSections] = useState<Set<string>>(new Set(["design"]));
   const [designTab, setDesignTab] = useState<"templates" | "custom">(
     design?.customLayout ? "custom" : "templates"
@@ -105,12 +110,24 @@ const TicketDesignStep = ({ eventData, design, onDesignChange }: TicketDesignSte
   };
 
   // ── Background image ────────────────────────────────────────────────────────
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (ev) => patch({ backgroundImage: ev.target?.result as string });
-    reader.readAsDataURL(file);
+    e.target.value = "";
+    if (!file || uploading) return;
+    if (file.size > 2 * 1024 * 1024 || !["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      toast({ title: "Choose a PNG, JPEG or WebP image up to 2 MB", variant: "destructive" });
+      return;
+    }
+    setUploading(true);
+    try {
+      const result = await uploadArtwork<{ url: string }>("/organizers/me/event-artwork", file);
+      if (!result.url?.startsWith("https://")) throw new Error("Missing event artwork");
+      patch({ backgroundImage: result.url });
+    } catch {
+      toast({ title: "Could not upload event artwork", description: "Your previous artwork is unchanged. Please retry.", variant: "destructive" });
+    } finally {
+      setUploading(false);
+    }
   };
 
   // ── Layer editor helpers ───────────────────────────────────────────────────
@@ -122,7 +139,7 @@ const TicketDesignStep = ({ eventData, design, onDesignChange }: TicketDesignSte
     const id = `layer-${Date.now()}`;
     const newLayer = {
       id, type,
-      content: type === "text" ? "New Text" : type === "background" ? "#3b82f6" : "",
+      content: type === "background" ? "#3b82f6" : "",
       position: { x: 10, y: 10 }, size: { width: 50, height: 20 }, zIndex: layers.length + 1,
       style: { color: "#ffffff", fontSize: 16, opacity: 1, rotation: 0 },
     };
@@ -269,6 +286,7 @@ const TicketDesignStep = ({ eventData, design, onDesignChange }: TicketDesignSte
           {/* Template gallery */}
           {designTab === "templates" && (
             <TicketTemplateGallery
+              title={eventData.title} date={eventData.date ? new Date(eventData.date).toLocaleString() : ""} location={eventData.location}
               onSelectTemplate={handleSelectTemplate}
               selectedTemplateId={design?.templateId}
             />
@@ -301,7 +319,7 @@ const TicketDesignStep = ({ eventData, design, onDesignChange }: TicketDesignSte
                         </div>
                       )}
                       <div className="p-2.5 pb-0">
-                        <PreviewComp design={design} />
+                        <PreviewComp design={design} title={eventData.title} date={eventData.date ? new Date(eventData.date).toLocaleString() : ""} location={eventData.location} />
                       </div>
                       <div className="p-3 pt-2">
                         <div className="font-semibold text-sm">{layout.name}</div>
@@ -382,7 +400,7 @@ const TicketDesignStep = ({ eventData, design, onDesignChange }: TicketDesignSte
         {/* ③ Background Image */}
         <Section
           id="background" title="Background Image" icon={ImagePlus}
-          badge={backgroundImage ? "Applied" : undefined}
+          badge={uploading ? "Uploading…" : backgroundImage ? "Applied" : undefined}
           open={openSections.has("background")} onToggle={toggle}
         >
           {backgroundImage ? (
@@ -391,7 +409,7 @@ const TicketDesignStep = ({ eventData, design, onDesignChange }: TicketDesignSte
                 <img src={backgroundImage} alt="Background" className="w-full h-28 object-cover" />
                 <button
                   type="button"
-                  onClick={() => patch({ backgroundImage: "" })}
+                  disabled={uploading} onClick={() => patch({ backgroundImage: "" })}
                   className="absolute top-2 right-2 rounded-full bg-black/60 p-1 text-white hover:bg-black/80 transition-colors"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -401,7 +419,7 @@ const TicketDesignStep = ({ eventData, design, onDesignChange }: TicketDesignSte
                 Photo blended into your ticket design.{" "}
                 <label className="underline cursor-pointer hover:text-foreground transition-colors">
                   Replace
-                  <input type="file" accept="image/*" className="hidden" onChange={handleFileUpload} />
+                  <input type="file" disabled={uploading} accept="image/png,image/jpeg,image/webp" className="hidden" onChange={handleFileUpload} />
                 </label>
               </p>
             </div>
@@ -410,9 +428,9 @@ const TicketDesignStep = ({ eventData, design, onDesignChange }: TicketDesignSte
               <Upload className="h-8 w-8 text-muted-foreground/50" />
               <div>
                 <p className="text-sm font-medium">Upload a background photo</p>
-                <p className="text-xs text-muted-foreground mt-0.5">PNG, JPG, WEBP — blended into your ticket</p>
+                <p className="text-xs text-muted-foreground mt-0.5">PNG, JPEG or WebP up to 2 MB</p>
               </div>
-              <input type="file" accept="image/*" className="hidden" onChange={handleFileUpload} />
+              <input type="file" disabled={uploading} accept="image/png,image/jpeg,image/webp" className="hidden" onChange={handleFileUpload} />
             </label>
           )}
         </Section>

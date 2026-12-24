@@ -5,7 +5,6 @@ import { Badge } from "@/components/ui/badge";
 import { Calendar, MapPin, Users, Ticket, TrendingUp, Clock } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useMemo } from "react";
-import { waitlistSeed } from "@/contexts/WaitlistContext";
 
 interface EventCardProps {
   id: string;
@@ -18,15 +17,19 @@ interface EventCardProps {
   category: string;
   available: number;
   total: number;
+  activeCapacity?: number;
+  saleStatus?: string;
 }
 
 const EventCard = ({ 
   id, title, date, location, price, image, 
-  attendees, category, available, total 
+  attendees, category, available, total, saleStatus, activeCapacity
 }: EventCardProps) => {
-  const soldOut = available === 0;
+  const paused = saleStatus === 'scheduled' || saleStatus === 'closed';
+  const soldOut = available === 0 && !paused;
+  const capacity = activeCapacity ?? total;
   const isTrending = attendees > 1000;
-  const isAlmostGone = available > 0 && available < 100;
+  const isAlmostGone = available > 0 && available * 10 <= capacity * 3;
 
   // Countdown to event
   const countdown = useMemo(() => {
@@ -43,23 +46,14 @@ const EventCard = ({
     return `${days} days left`;
   }, [date]);
   
-  const formatPrice = (priceStr: string) => {
-    const cleanPrice = priceStr.replace(/[^\d.,]/g, '');
-    if (!isNaN(parseFloat(cleanPrice))) {
-      return `$${parseFloat(cleanPrice).toFixed(2)}`;
-    }
-    if (priceStr.startsWith('$')) return priceStr;
-    return `$${priceStr}`;
-  };
-  
   return (
     <Card className="overflow-hidden group bg-card hover:shadow-xl transition-all duration-300 hover:scale-[1.02] h-full flex flex-col">
       <div className="relative h-32 lg:h-48 overflow-hidden">
-        <img 
-          src={image} 
+        {image ? <img
+          src={image}
           alt={title}
           className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-110"
-        />
+        /> : <div aria-hidden="true" className="w-full h-full bg-gradient-to-br from-primary to-slate-900" />}
         <div className="absolute top-2 left-2 flex flex-wrap gap-1">
           <Badge variant="secondary" className="bg-background/90 text-xs">
             {category}
@@ -85,7 +79,6 @@ const EventCard = ({
               Sold Out
             </Badge>
             <Badge className="bg-amber-500/90 text-white border-0 text-[10px] gap-1">
-              🕐 {waitlistSeed(id)} waiting
             </Badge>
           </div>
         )}
@@ -115,12 +108,12 @@ const EventCard = ({
           <div className="flex items-center">
             <Ticket className="h-3 w-3 lg:h-4 lg:w-4 mr-1 text-primary flex-shrink-0" />
             <span className="text-xs lg:text-sm text-muted-foreground">
-              {available}/{total}
+              {paused ? "–" : `${available}/${capacity}`}
             </span>
           </div>
           <div className="text-right">
             <div className="text-lg lg:text-2xl font-bold text-primary">
-              {formatPrice(price)}
+              {price}
             </div>
           </div>
         </div>
@@ -130,7 +123,7 @@ const EventCard = ({
             className={`w-full text-xs lg:text-sm h-8 lg:h-10 ${soldOut ? "bg-amber-500 hover:bg-amber-600 text-white border-0" : ""}`}
             variant={soldOut ? "default" : "default"}
           >
-            {soldOut ? "Join Waitlist" : "Get Ticket"}
+            {paused ? "View details" : soldOut ? "Join Waitlist" : "Get Ticket"}
           </Button>
         </Link>
       </CardContent>

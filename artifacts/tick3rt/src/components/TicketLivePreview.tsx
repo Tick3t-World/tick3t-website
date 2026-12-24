@@ -478,6 +478,7 @@ const TicketLivePreview = ({
       <div
         ref={ticketRef}
         data-testid="ticket-preview-object"
+        data-ticket-artwork={template || CustomPreview ? "true" : undefined}
         className={cn(
           "absolute select-none",
         )}
@@ -565,6 +566,7 @@ const TicketLivePreview = ({
         {/* Background photo — blended over the template */}
         {backgroundImage && (
           <div
+            data-ticket-cover={backgroundImage}
             className="absolute inset-0 pointer-events-none rounded-xl"
             style={{
               backgroundImage: `url(${backgroundImage})`,

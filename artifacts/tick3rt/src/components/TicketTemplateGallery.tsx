@@ -53,9 +53,9 @@ export interface PreviewProps {
 
 /** 1 · Classic Stub — horizontal, right perforated stub, neon glow */
 const ElectricStagePreview = ({
-  title = "Electric Stage",
-  date = "Sat, Dec 20 · 8:00 PM",
-  location = "City Arena, Main Stage",
+  title,
+  date,
+  location,
 }: PreviewProps) => (
   <div className="relative w-full overflow-hidden rounded-lg select-none" style={{ aspectRatio: "7/3", background: "linear-gradient(135deg, #0f0c29 0%, #302b63 55%, #24243e 100%)", fontFamily: "system-ui, sans-serif" }}>
     {/* Glow orb */}
@@ -80,10 +80,7 @@ const ElectricStagePreview = ({
     </div>
     {/* Stub */}
     <div className="absolute top-0 bottom-0 right-0 flex flex-col items-center justify-center gap-1" style={{ width: "27%" }}>
-      <div className="w-8 h-8 rounded grid grid-cols-3 grid-rows-3 gap-px p-0.5" style={{ background: "#a855f7" }}>
-        {[1,1,0,1,0,1,0,1,1].map((f,i) => <div key={i} className="rounded-[1px]" style={{ background: f ? "#fff" : "#302b63" }} />)}
-      </div>
-      <div className="text-[7px]" style={{ color: "rgba(255,255,255,0.3)" }}>#TK-001</div>
+      <div className="text-[7px]" style={{ color: "rgba(255,255,255,0.3)" }}>Tick3t</div>
       <div className="text-[7px] font-bold uppercase" style={{ color: "#a855f7", writingMode: "vertical-rl", letterSpacing: "0.1em" }}>ADMIT ONE</div>
     </div>
     {/* Bottom neon line */}
@@ -93,9 +90,9 @@ const ElectricStagePreview = ({
 
 /** 2 · Golden Mic — diagonal split, gold triangle, luxury */
 const GoldenMicPreview = ({
-  title = "Golden Mic",
-  date = "Dec 20 · 8 PM",
-  location = "City Arena",
+  title,
+  date,
+  location,
 }: PreviewProps) => (
   <div className="relative w-full overflow-hidden rounded-lg select-none" style={{ aspectRatio: "7/3", background: "#0a0800", fontFamily: "system-ui, sans-serif" }}>
     {/* Gold diagonal triangle */}
@@ -111,10 +108,7 @@ const GoldenMicPreview = ({
     </div>
     {/* Right stub area */}
     <div className="absolute top-0 bottom-0 right-0 flex flex-col items-center justify-center gap-1 px-2" style={{ width: "25%", background: "rgba(0,0,0,0.3)" }}>
-      <div className="w-8 h-8 rounded grid grid-cols-3 grid-rows-3 gap-px p-0.5" style={{ background: "#0a0800" }}>
-        {[1,1,0,1,0,1,0,1,1].map((f,i) => <div key={i} className="rounded-[1px]" style={{ background: f ? "#d4af37" : "#0a0800" }} />)}
-      </div>
-      <div className="text-[7px]" style={{ color: "rgba(212,175,55,0.6)" }}>#TK-002</div>
+      <div className="text-[7px]" style={{ color: "rgba(212,175,55,0.6)" }}>Tick3t</div>
     </div>
     {/* Gold bottom border */}
     <div data-ticket-template-object="gold-border" className="absolute bottom-0 left-0 right-0 h-0.5" style={{ background: "#d4af37" }} />
@@ -123,9 +117,9 @@ const GoldenMicPreview = ({
 
 /** 3 · Indie Wave — retro scalloped border, stamp aesthetic */
 const IndieWavePreview = ({
-  title = "Indie Wave",
-  date = "Dec 20 · 8:00 PM",
-  location = "City Arena",
+  title,
+  date,
+  location,
 }: PreviewProps) => (
   <div className="relative w-full overflow-hidden rounded-lg select-none" style={{ aspectRatio: "7/3", background: "linear-gradient(135deg, #f093fb 0%, #f5576c 55%, #fda085 100%)", fontFamily: "system-ui, sans-serif" }}>
     {/* Retro stamp inner border */}
@@ -153,9 +147,9 @@ const IndieWavePreview = ({
 
 /** 4 · Game Day — dark card, bold score display, accent stripe top */
 const GameDayPreview = ({
-  title = "Game Day",
-  date = "Dec 20 · 8:00 PM",
-  location = "City Arena, Main Stage",
+  title,
+  date,
+  location,
 }: PreviewProps) => (
   <div className="relative w-full overflow-hidden rounded-lg select-none" style={{ aspectRatio: "7/3", background: "#111", fontFamily: "system-ui, sans-serif" }}>
     {/* Top green stripe */}
@@ -173,20 +167,19 @@ const GameDayPreview = ({
     </div>
     {/* Right: scoreboard-style stub */}
     <div className="absolute top-0 right-0 bottom-0 flex flex-col items-center justify-center gap-0.5 border-l" style={{ width: "30%", borderColor: "#22c55e33" }}>
-      <div className="text-[8px] uppercase tracking-widest" style={{ color: "#22c55e" }}>Section</div>
-      <div className="text-xl font-black text-white">A3</div>
-      <div className="text-[8px] text-white/40">Row 12 · Seat 7</div>
+      <div className="text-[8px] uppercase tracking-widest" style={{ color: "#22c55e" }}>Admit</div>
+      <div className="text-xl font-black text-white">1</div>
       <div className="mt-1 w-10 h-0.5" style={{ background: "#22c55e" }} />
-      <div className="text-[7px] text-white/30 mt-1">#TK-003</div>
+      <div className="text-[7px] text-white/30 mt-1">Tick3t</div>
     </div>
   </div>
 );
 
 /** 5 · Podium — carbon fibre pattern, red racing diagonal stripe */
 const PodiumPreview = ({
-  title = "Podium",
-  date = "Dec 20 · 8:00 PM",
-  location = "City Arena",
+  title,
+  date,
+  location,
 }: PreviewProps) => (
   <div className="relative w-full overflow-hidden rounded-lg select-none" style={{ aspectRatio: "7/3", fontFamily: "system-ui, sans-serif", background: "#1a1a1a" }}>
     {/* Carbon fibre CSS pattern */}
@@ -204,18 +197,18 @@ const PodiumPreview = ({
     </div>
     {/* Right stub */}
     <div className="absolute top-0 right-0 bottom-0 flex flex-col items-center justify-center gap-1 px-2" style={{ width: "25%", background: "rgba(0,0,0,0.5)", borderLeft: "1px solid #ef444433" }}>
-      <div className="text-[8px] uppercase tracking-widest text-white/40">Gate</div>
-      <div className="text-lg font-black text-white">P1</div>
-      <div className="text-[7px]" style={{ color: "#ef4444" }}>#TK-004</div>
+      <div className="text-[8px] uppercase tracking-widest text-white/40">Admit</div>
+      <div className="text-lg font-black text-white">1</div>
+      <div className="text-[7px]" style={{ color: "#ef4444" }}>Tick3t</div>
     </div>
   </div>
 );
 
 /** 6 · Solstice — full-bleed radial, concentric ring decoration */
 const SolsticePreview = ({
-  title = "Solstice",
-  date = "Dec 20 · 8:00 PM",
-  location = "City Arena",
+  title,
+  date,
+  location,
 }: PreviewProps) => (
   <div className="relative w-full overflow-hidden rounded-lg select-none" style={{ aspectRatio: "7/3", background: "radial-gradient(ellipse at 30% 50%, #ff6b6b 0%, #feca57 40%, #48dbfb 75%, #1dd1a1 100%)", fontFamily: "system-ui, sans-serif" }}>
     {/* Concentric rings */}
@@ -234,16 +227,16 @@ const SolsticePreview = ({
     {/* Right info with white pill */}
     <div className="absolute top-0 right-0 bottom-0 flex flex-col items-center justify-center gap-0.5" style={{ width: "22%" }}>
       <div className="rounded-full px-2 py-0.5 text-[7px] font-bold" style={{ background: "rgba(255,255,255,0.4)", color: "#1a1a1a" }}>ADMIT ONE</div>
-      <div className="text-[7px]" style={{ color: "rgba(26,26,26,0.4)" }}>#TK-005</div>
+      <div className="text-[7px]" style={{ color: "rgba(26,26,26,0.4)" }}>Tick3t</div>
     </div>
   </div>
 );
 
 /** 7 · Neon Carnival — dark, scan-line overlay, cyan glow grid */
 const NeonCarnivalPreview = ({
-  title = "Neon Carnival",
-  date = "Dec 20 · 20:00",
-  location = "City Arena",
+  title,
+  date,
+  location,
 }: PreviewProps) => (
   <div className="relative w-full overflow-hidden rounded-lg select-none" style={{ aspectRatio: "7/3", background: "#050510", fontFamily: "monospace" }}>
     {/* Grid lines */}
@@ -263,22 +256,16 @@ const NeonCarnivalPreview = ({
     </div>
     {/* Right stub - terminal style */}
     <div className="absolute top-0 right-0 bottom-0 flex flex-col items-center justify-center gap-0.5 px-2" style={{ width: "30%", borderLeft: "1px solid #00f5ff22" }}>
-      <div className="text-[7px] font-mono uppercase" style={{ color: "#00f5ff55" }}>TOKEN</div>
-      <div className="text-[10px] font-bold font-mono" style={{ color: "#00f5ff", textShadow: "0 0 6px #00f5ff" }}>TK-007</div>
-      <div className="mt-1 grid grid-cols-4 gap-px">
-        {Array.from({length: 16}).map((_,i) => (
-          <div key={i} className="w-1.5 h-1.5 rounded-[1px]" style={{ background: i % 3 === 0 ? "#00f5ff" : "rgba(0,245,255,0.15)" }} />
-        ))}
-      </div>
+      <div className="text-[10px] font-bold font-mono" style={{ color: "#00f5ff", textShadow: "0 0 6px #00f5ff" }}>Tick3t</div>
     </div>
   </div>
 );
 
 /** 8 · Slate Pro — split: navy left / white right, ultra clean */
 const SlateProPreview = ({
-  title = "Slate Pro",
-  date = "Dec 20 · 8:00 PM",
-  location = "City Arena",
+  title,
+  date,
+  location,
 }: PreviewProps) => (
   <div className="relative w-full overflow-hidden rounded-lg select-none" style={{ aspectRatio: "7/3", fontFamily: "system-ui, sans-serif" }}>
     {/* Left navy panel */}
@@ -298,10 +285,7 @@ const SlateProPreview = ({
     </div>
     {/* Right stub */}
     <div className="absolute inset-0 left-[62%] flex flex-col items-center justify-center gap-1 px-2" style={{ borderLeft: "1px dashed #cbd5e1" }}>
-      <div className="w-9 h-9 rounded grid grid-cols-3 grid-rows-3 gap-px p-0.5 border border-slate-200">
-        {[1,1,0,1,0,1,0,1,1].map((f,i) => <div key={i} className="rounded-[1px]" style={{ background: f ? "#1e293b" : "#fff" }} />)}
-      </div>
-      <div className="text-[7px] text-slate-400 mt-0.5">#TK-008</div>
+      <div className="text-[7px] text-slate-400 mt-0.5">Tick3t</div>
       <div className="text-[7px] font-semibold tracking-widest uppercase" style={{ color: "#3b82f6" }}>ADMIT 1</div>
     </div>
   </div>
@@ -309,9 +293,9 @@ const SlateProPreview = ({
 
 /** 9 · Executive — full black, art deco gold corner ornaments */
 const ExecutivePreview = ({
-  title = "Executive",
-  date = "Dec 20 · 20:00",
-  location = "City Arena",
+  title,
+  date,
+  location,
 }: PreviewProps) => (
   <div className="relative w-full overflow-hidden rounded-lg select-none" style={{ aspectRatio: "7/3", background: "#0a0a0a", fontFamily: "Georgia, serif" }}>
     {/* Art deco corner ornaments */}
@@ -325,7 +309,7 @@ const ExecutivePreview = ({
     <div data-ticket-template-object="deco-divider" className="absolute top-4 bottom-4 right-[29%] w-px" style={{ background: "repeating-linear-gradient(to bottom, #c0a060 0px, #c0a060 4px, transparent 4px, transparent 8px)" }} />
     {/* Left text */}
     <div className="absolute inset-0 right-[30%] flex flex-col justify-center gap-1 px-5">
-      <div className="text-[7px] tracking-[0.3em] uppercase" style={{ color: "#c0a06077" }}>Corporate · VIP</div>
+      <div className="text-[7px] tracking-[0.3em] uppercase" style={{ color: "#c0a06077" }}>Corporate</div>
       <div className="text-sm font-bold text-white truncate">{title}</div>
       <div className="text-[9px] truncate" style={{ color: "rgba(192,160,96,0.5)" }}>{date} · {location}</div>
     </div>
@@ -333,16 +317,16 @@ const ExecutivePreview = ({
     <div className="absolute top-0 right-0 bottom-0 flex flex-col items-center justify-center gap-1" style={{ width: "29%" }}>
       <div className="text-[7px] tracking-widest uppercase" style={{ color: "#c0a06077" }}>Admit</div>
       <div className="text-xl font-bold" style={{ color: "#c0a060" }}>I</div>
-      <div className="text-[7px]" style={{ color: "#c0a06055" }}>#TK-009</div>
+      <div className="text-[7px]" style={{ color: "#c0a06055" }}>Tick3t</div>
     </div>
   </div>
 );
 
 /** 10 · Summit — diagonal band, overlapping geometric shapes */
 const SummitPreview = ({
-  title = "Summit",
-  date = "Dec 20 · 8:00 PM",
-  location = "City Arena",
+  title,
+  date,
+  location,
 }: PreviewProps) => (
   <div className="relative w-full overflow-hidden rounded-lg select-none" style={{ aspectRatio: "7/3", background: "linear-gradient(135deg, #667eea 0%, #764ba2 100%)", fontFamily: "system-ui, sans-serif" }}>
     {/* Big translucent circle */}
@@ -360,19 +344,16 @@ const SummitPreview = ({
     </div>
     {/* Right: semi-transparent stub */}
     <div className="absolute top-0 right-0 bottom-0 flex flex-col items-center justify-center gap-1 px-2" style={{ width: "30%", background: "rgba(0,0,0,0.2)", borderLeft: "1px solid rgba(255,255,255,0.15)" }}>
-      <div className="w-9 h-9 rounded grid grid-cols-3 grid-rows-3 gap-px p-0.5" style={{ background: "rgba(255,255,255,0.9)" }}>
-        {[1,1,0,1,0,1,0,1,1].map((f,i) => <div key={i} className="rounded-[1px]" style={{ background: f ? "#667eea" : "#fff" }} />)}
-      </div>
-      <div className="text-[7px]" style={{ color: "rgba(255,255,255,0.4)" }}>#TK-010</div>
+      <div className="text-[7px]" style={{ color: "rgba(255,255,255,0.4)" }}>Tick3t</div>
     </div>
   </div>
 );
 
 /** 11 · Keynote — bold blue, large typography-driven layout */
 const KeynotePreview = ({
-  title = "Keynote",
-  date = "Dec 20 · 8:00 PM",
-  location = "City Arena",
+  title,
+  date,
+  location,
 }: PreviewProps) => (
   <div className="relative w-full overflow-hidden rounded-lg select-none" style={{ aspectRatio: "7/3", background: "linear-gradient(160deg, #005c97 0%, #003f6b 100%)", fontFamily: "system-ui, sans-serif" }}>
     {/* Large BG number for visual texture */}
@@ -381,7 +362,6 @@ const KeynotePreview = ({
     <div data-ticket-template-object="label-bar" className="absolute top-0 left-0 right-0 h-5 flex items-center px-3 gap-2" style={{ background: "rgba(0,0,0,0.3)" }}>
       <div className="text-[8px] uppercase tracking-widest text-white/50">Conference</div>
       <div className="flex-1 h-px" style={{ background: "rgba(255,255,255,0.1)" }} />
-      <div className="text-[8px] text-white/40">2025 SEASON</div>
     </div>
     {/* Main content */}
     <div className="absolute inset-0 top-5 right-[30%] flex flex-col justify-between p-3">
@@ -393,18 +373,18 @@ const KeynotePreview = ({
     </div>
     {/* Stub */}
     <div className="absolute top-5 right-0 bottom-0 flex flex-col items-center justify-center gap-1" style={{ width: "30%", borderLeft: "1px solid rgba(255,255,255,0.1)" }}>
-      <div className="text-[8px] uppercase tracking-widest" style={{ color: "#60a5fa" }}>Gate</div>
-      <div className="text-2xl font-black text-white">K</div>
-      <div className="text-[7px] text-white/30">#TK-011</div>
+      <div className="text-[8px] uppercase tracking-widest" style={{ color: "#60a5fa" }}>Admit</div>
+      <div className="text-2xl font-black text-white">1</div>
+      <div className="text-[7px] text-white/30">Tick3t</div>
     </div>
   </div>
 );
 
 /** 12 · Gallery Opening — minimal white, single left border, serif feel */
 const GalleryOpeningPreview = ({
-  title = "Gallery Opening",
-  date = "Dec 20 · 8:00 PM",
-  location = "City Arena",
+  title,
+  date,
+  location,
 }: PreviewProps) => (
   <div className="relative w-full overflow-hidden rounded-lg select-none border border-gray-200" style={{ aspectRatio: "7/3", background: "#fafaf9", fontFamily: "Georgia, serif" }}>
     {/* Thick left black stripe */}
@@ -423,19 +403,16 @@ const GalleryOpeningPreview = ({
     </div>
     {/* Right stub */}
     <div className="absolute top-4 right-0 bottom-4 flex flex-col items-center justify-center gap-1" style={{ width: "28%" }}>
-      <div className="w-9 h-9 rounded-sm border border-gray-300 grid grid-cols-3 grid-rows-3 gap-px p-0.5">
-        {[1,1,0,1,0,1,0,1,1].map((f,i) => <div key={i} className="rounded-[1px]" style={{ background: f ? "#1a1a1a" : "#f5f5f5" }} />)}
-      </div>
-      <div className="text-[7px]" style={{ color: "#bbb" }}>#TK-012</div>
+      <div className="text-[7px]" style={{ color: "#bbb" }}>Tick3t</div>
     </div>
   </div>
 );
 
 /** 13 · Aurora — flowing multi-colour, curved overlay panel */
 const AuroraPreview = ({
-  title = "Aurora",
-  date = "Dec 20 · 8:00 PM",
-  location = "City Arena",
+  title,
+  date,
+  location,
 }: PreviewProps) => (
   <div className="relative w-full overflow-hidden rounded-lg select-none" style={{ aspectRatio: "7/3", background: "linear-gradient(135deg, #43cea2 0%, #185a9d 50%, #8b5cf6 100%)", fontFamily: "system-ui, sans-serif" }}>
     {/* Curved translucent overlay */}
@@ -459,16 +436,16 @@ const AuroraPreview = ({
       <div className="w-9 h-9 rounded-full border-2 border-white/40 flex items-center justify-center">
         <div className="w-4 h-4 rounded-full" style={{ background: "rgba(255,255,255,0.5)" }} />
       </div>
-      <div className="text-[7px] text-white/40">#TK-013</div>
+      <div className="text-[7px] text-white/40">Tick3t</div>
     </div>
   </div>
 );
 
 /** 14 · Gala Noir — full black, vertical gold lines (art deco pattern) */
 const GalaNoirPreview = ({
-  title = "Gala Noir",
-  date = "Dec 20 · 20:00",
-  location = "City Arena",
+  title,
+  date,
+  location,
 }: PreviewProps) => (
   <div className="relative w-full overflow-hidden rounded-lg select-none" style={{ aspectRatio: "7/3", background: "#080808", fontFamily: "system-ui, sans-serif" }}>
     {/* Vertical gold line pattern */}
@@ -486,19 +463,18 @@ const GalaNoirPreview = ({
     </div>
     {/* Stub */}
     <div className="absolute top-3 right-0 bottom-3 flex flex-col items-center justify-center gap-1" style={{ width: "28%" }}>
-      <div className="text-[8px] tracking-widest uppercase" style={{ color: "rgba(192,160,96,0.5)" }}>Black Tie</div>
       <div className="w-6 h-px" style={{ background: "#c0a060" }} />
       <div className="text-[8px] tracking-widest uppercase" style={{ color: "rgba(192,160,96,0.5)" }}>Admit 1</div>
-      <div className="text-[7px] mt-1" style={{ color: "rgba(255,255,255,0.2)" }}>#TK-014</div>
+      <div className="text-[7px] mt-1" style={{ color: "rgba(255,255,255,0.2)" }}>Tick3t</div>
     </div>
   </div>
 );
 
 /** 15 · Blossom — soft pastel, circular floral decoration, gentle */
 const BlossomPreview = ({
-  title = "Blossom",
-  date = "Dec 20 · 8:00 PM",
-  location = "City Arena",
+  title,
+  date,
+  location,
 }: PreviewProps) => (
   <div className="relative w-full overflow-hidden rounded-lg select-none" style={{ aspectRatio: "7/3", background: "linear-gradient(135deg, #ffecd2 0%, #fcb69f 50%, #fbc2eb 100%)", fontFamily: "system-ui, sans-serif" }}>
     {/* Decorative flower circles */}
@@ -529,16 +505,16 @@ const BlossomPreview = ({
       <div className="w-8 h-8 rounded-full border-2 flex items-center justify-center" style={{ borderColor: "rgba(236,72,153,0.4)", background: "rgba(255,255,255,0.3)" }}>
         <div className="text-[8px] font-bold" style={{ color: "#ec4899" }}>1</div>
       </div>
-      <div className="text-[7px]" style={{ color: "rgba(74,25,66,0.35)" }}>#TK-015</div>
+      <div className="text-[7px]" style={{ color: "rgba(74,25,66,0.35)" }}>Tick3t</div>
     </div>
   </div>
 );
 
 /** 16 · Cybercore — dark, green hex pattern, esports/gaming */
 const CybercorePreview = ({
-  title = "Cybercore",
-  date = "2025.12.20 / 20:00",
-  location = "City Arena",
+  title,
+  date,
+  location,
 }: PreviewProps) => (
   <div className="relative w-full overflow-hidden rounded-lg select-none" style={{ aspectRatio: "7/3", background: "#030a03", fontFamily: "monospace" }}>
     {/* Hex dot pattern */}
@@ -556,26 +532,21 @@ const CybercorePreview = ({
         <div className="text-sm font-bold mt-0.5 truncate" style={{ color: "#00ff88", textShadow: "0 0 8px rgba(0,255,136,0.5)" }}>{title}</div>
         <div className="text-[9px] mt-0.5" style={{ color: "rgba(0,255,136,0.3)" }}>{date}</div>
       </div>
-      <div className="text-[9px] truncate" style={{ color: "rgba(0,255,136,0.25)" }}>&gt; {location.toUpperCase().replace(/\s/g, "_")}</div>
+      <div className="text-[9px] truncate" style={{ color: "rgba(0,255,136,0.25)" }}>&gt; {location?.toUpperCase().replace(/\s/g, "_")}</div>
     </div>
     {/* Right digital stub */}
     <div className="absolute top-0 right-0 bottom-0 flex flex-col items-center justify-center gap-0.5 px-2" style={{ width: "30%", borderLeft: "1px solid rgba(0,255,136,0.15)" }}>
       <div className="text-[7px] font-mono" style={{ color: "rgba(0,255,136,0.4)" }}>ACCESS</div>
-      <div className="grid grid-cols-5 gap-0.5 my-0.5">
-        {Array.from({length: 15}).map((_,i) => (
-          <div key={i} className="w-1.5 h-1.5" style={{ background: i % 4 === 0 || i % 7 === 0 ? "#00ff88" : "rgba(0,255,136,0.15)" }} />
-        ))}
-      </div>
-      <div className="text-[7px] font-mono" style={{ color: "rgba(0,255,136,0.3)" }}>#TK-016</div>
+      <div className="text-[7px] font-mono" style={{ color: "rgba(0,255,136,0.3)" }}>Tick3t</div>
     </div>
   </div>
 );
 
 /** 17 · Holographic — rainbow gradient, iridescent shimmer effect */
 const HolographicPreview = ({
-  title = "Holographic",
-  date = "Dec 20 · 8:00 PM",
-  location = "City Arena, Main Stage",
+  title,
+  date,
+  location,
 }: PreviewProps) => (
   <div className="relative w-full overflow-hidden rounded-lg select-none" style={{ aspectRatio: "7/3", background: "linear-gradient(135deg, #ff0080, #ff8c00, #ffff00, #40e0d0, #ee82ee, #9acd32)", fontFamily: "system-ui, sans-serif" }}>
     {/* Shimmer overlay */}
@@ -591,10 +562,7 @@ const HolographicPreview = ({
     </div>
     {/* Stub */}
     <div className="absolute inset-y-2 right-2 rounded-lg flex flex-col items-center justify-center gap-1 px-2" style={{ width: "26%", background: "rgba(255,255,255,0.3)", backdropFilter: "blur(8px)", border: "1px solid rgba(255,255,255,0.5)" }}>
-      <div className="w-9 h-9 rounded grid grid-cols-3 grid-rows-3 gap-px p-0.5" style={{ background: "rgba(255,255,255,0.8)" }}>
-        {[1,1,0,1,0,1,0,1,1].map((f,i) => <div key={i} className="rounded-[1px]" style={{ background: f ? "rgba(0,0,0,0.6)" : "transparent" }} />)}
-      </div>
-      <div className="text-[7px] font-bold text-white" style={{ textShadow: "0 1px 2px rgba(0,0,0,0.3)" }}>#TK-017</div>
+      <div className="text-[7px] font-bold text-white" style={{ textShadow: "0 1px 2px rgba(0,0,0,0.3)" }}>Tick3t</div>
     </div>
   </div>
 );
@@ -606,14 +574,14 @@ export const TICKET_TEMPLATES: (EventTemplate & { Preview: React.FC<PreviewProps
   { id: "electric-stage",   name: "Electric Stage",    category: "Concert & Music",  description: "Neon-glow horizontal with purple stub and scan accents.",     isPremium: false, tags: ["music","concert","neon"],       primaryColor: "#a855f7", secondaryColor: "#0f0c29", accentColor: "#a855f7", textColor: "#ffffff", gradient: "linear-gradient(135deg, #0f0c29, #302b63)", editableObjects: [categoryObject, accentObject("glow-orb", "Glow orb"), accentObject("neon-line", "Neon line")], Preview: ElectricStagePreview },
   { id: "golden-mic",       name: "Golden Mic",        category: "Concert & Music",  description: "Diagonal gold triangle split on a black base, serif luxury.",  isPremium: true,  tags: ["music","jazz","gold"],           primaryColor: "#d4af37", secondaryColor: "#1a1200", accentColor: "#ffd700", textColor: "#ffffff", gradient: "linear-gradient(135deg, #1a1200, #d4af37)", editableObjects: [categoryObject, accentObject("gold-triangle", "Gold triangle"), accentObject("gold-border", "Gold border")], Preview: GoldenMicPreview },
   { id: "indie-wave",       name: "Indie Wave",        category: "Concert & Music",  description: "Wavy SVG bottom edge and retro stamp circle — festival poster vibe.", isPremium: false, tags: ["music","indie","retro"],   primaryColor: "#f5576c", secondaryColor: "#f093fb", accentColor: "#fda085", textColor: "#ffffff", gradient: "linear-gradient(135deg, #f093fb, #f5576c)", editableObjects: [categoryObject, accentObject("stamp-border", "Stamp border"), accentObject("circle-stamp", "Circle stamp"), accentObject("wave-hem", "Wave hem")], Preview: IndieWavePreview },
-  { id: "game-day",         name: "Game Day",          category: "Sports",           description: "Dark stadium card with section/row/seat scoreboard stub.",      isPremium: false, tags: ["sports","match","stadium"],     primaryColor: "#22c55e", secondaryColor: "#111111", accentColor: "#22c55e", textColor: "#ffffff", gradient: "linear-gradient(135deg, #111, #1a2a1a)", editableObjects: [categoryObject, accentObject("top-stripe", "Top stripe"), accentObject("diagonal-slash", "Diagonal slash")], Preview: GameDayPreview },
+  { id: "game-day",         name: "Game Day",          category: "Sports",           description: "Dark stadium card with admission stub.",      isPremium: false, tags: ["sports","match","stadium"],     primaryColor: "#22c55e", secondaryColor: "#111111", accentColor: "#22c55e", textColor: "#ffffff", gradient: "linear-gradient(135deg, #111, #1a2a1a)", editableObjects: [categoryObject, accentObject("top-stripe", "Top stripe"), accentObject("diagonal-slash", "Diagonal slash")], Preview: GameDayPreview },
   { id: "podium",           name: "Podium",            category: "Sports",           description: "Carbon-fibre weave background slashed by a red racing stripe.", isPremium: true,  tags: ["sports","racing","carbon"],     primaryColor: "#ef4444", secondaryColor: "#1a1a1a", accentColor: "#ef4444", textColor: "#ffffff", gradient: "linear-gradient(135deg, #232526, #414345)", editableObjects: [categoryObject, accentObject("carbon-pattern", "Carbon pattern"), accentObject("racing-stripe", "Racing stripe")], Preview: PodiumPreview },
   { id: "solstice",         name: "Solstice",          category: "Festival",         description: "Radial rainbow gradient with concentric ring decoration.",       isPremium: false, tags: ["festival","outdoor","summer"],  primaryColor: "#feca57", secondaryColor: "#ff6b6b", accentColor: "#1dd1a1", textColor: "#1a1a1a", gradient: "radial-gradient(ellipse, #ff6b6b, #feca57, #48dbfb)", editableObjects: [categoryObject, accentObject("outer-ring", "Outer ring"), accentObject("middle-ring", "Middle ring"), accentObject("inner-ring", "Inner ring")], Preview: SolsticePreview },
   { id: "neon-carnival",    name: "Neon Carnival",     category: "Festival",         description: "Dark grid + scan-line overlay with a cyan pixel-art stub.",     isPremium: true,  tags: ["festival","rave","cyber"],      primaryColor: "#00f5ff", secondaryColor: "#050510", accentColor: "#00f5ff", textColor: "#ffffff", gradient: "linear-gradient(135deg, #050510, #0d0d2a)", editableObjects: [categoryObject, accentObject("grid-lines", "Grid lines"), accentObject("scan-lines", "Scan lines"), accentObject("neon-accent", "Neon accent")], Preview: NeonCarnivalPreview },
   { id: "slate-pro",        name: "Slate Pro",         category: "Corporate",        description: "Navy/white split panel with blue accent bar — clean and sharp.", isPremium: false, tags: ["corporate","clean","split"],    primaryColor: "#3b82f6", secondaryColor: "#1e293b", accentColor: "#3b82f6", textColor: "#ffffff", gradient: "linear-gradient(135deg, #1e293b, #334155)", editableObjects: [categoryObject, accentObject("slate-panel", "Slate panel"), accentObject("white-panel", "White panel"), accentObject("blue-bar", "Blue accent bar")], Preview: SlateProPreview },
   { id: "executive",        name: "Executive",         category: "Corporate",        description: "Full black with art-deco gold corner ornaments and fine rules.", isPremium: true,  tags: ["corporate","luxury","deco"],    primaryColor: "#c0a060", secondaryColor: "#0a0a0a", accentColor: "#c0a060", textColor: "#ffffff", gradient: "linear-gradient(135deg, #0a0a0a, #1c1c1c)", editableObjects: [categoryObject, accentObject("corner-ornament-1", "Corner ornament 1"), accentObject("corner-ornament-2", "Corner ornament 2"), accentObject("corner-ornament-3", "Corner ornament 3"), accentObject("corner-ornament-4", "Corner ornament 4"), accentObject("top-rule", "Top rule"), accentObject("bottom-rule", "Bottom rule"), accentObject("deco-divider", "Deco divider")], Preview: ExecutivePreview },
   { id: "summit",           name: "Summit",            category: "Conference",       description: "Purple gradient with translucent circle and diagonal band.",    isPremium: false, tags: ["conference","tech","modern"],   primaryColor: "#667eea", secondaryColor: "#764ba2", accentColor: "#a78bfa", textColor: "#ffffff", gradient: "linear-gradient(135deg, #667eea, #764ba2)", editableObjects: [categoryObject, overlayObject, accentObject("diagonal-band", "Diagonal band")], Preview: SummitPreview },
-  { id: "keynote",          name: "Keynote",           category: "Conference",       description: "Bold blue with oversized ghost numeral and labelled gate stub.", isPremium: false, tags: ["conference","keynote","bold"],  primaryColor: "#005c97", secondaryColor: "#003f6b", accentColor: "#60a5fa", textColor: "#ffffff", gradient: "linear-gradient(160deg, #005c97, #003f6b)", editableObjects: [categoryObject, accentObject("ghost-number", "Ghost number"), accentObject("label-bar", "Label bar")], Preview: KeynotePreview },
+  { id: "keynote",          name: "Keynote",           category: "Conference",       description: "Bold blue with oversized ghost numeral and admission stub.", isPremium: false, tags: ["conference","keynote","bold"],  primaryColor: "#005c97", secondaryColor: "#003f6b", accentColor: "#60a5fa", textColor: "#ffffff", gradient: "linear-gradient(160deg, #005c97, #003f6b)", editableObjects: [categoryObject, accentObject("ghost-number", "Ghost number"), accentObject("label-bar", "Label bar")], Preview: KeynotePreview },
   { id: "gallery-opening",  name: "Gallery Opening",  category: "Art & Culture",    description: "Bright white with a thick left stripe — gallery card minimalism.", isPremium: false, tags: ["art","gallery","minimal"],   primaryColor: "#1a1a1a", secondaryColor: "#fafaf9", accentColor: "#1a1a1a", textColor: "#1a1a1a", gradient: "linear-gradient(135deg, #fafaf9, #f0ede8)", editableObjects: [categoryObject, accentObject("left-stripe", "Left stripe"), accentObject("top-hairline", "Top hairline"), accentObject("bottom-hairline", "Bottom hairline"), accentObject("dashed-divider", "Dashed divider")], Preview: GalleryOpeningPreview },
   { id: "aurora",           name: "Aurora",            category: "Art & Culture",    description: "Teal-to-purple gradient with flowing SVG curves and glass stub.", isPremium: true, tags: ["art","theatre","flowing"],     primaryColor: "#43cea2", secondaryColor: "#185a9d", accentColor: "#43cea2", textColor: "#ffffff", gradient: "linear-gradient(135deg, #43cea2, #185a9d, #8b5cf6)", editableObjects: [categoryObject, overlayObject, accentObject("flow-curves", "Flow curves")], Preview: AuroraPreview },
   { id: "gala-noir",        name: "Gala Noir",         category: "Charity & Gala",   description: "Black with vertical gold art-deco lines and a double-frame border.", isPremium: true, tags: ["gala","charity","deco"],  primaryColor: "#c0a060", secondaryColor: "#080808", accentColor: "#c0a060", textColor: "#ffffff", gradient: "linear-gradient(135deg, #0a0a0a, #1a1a1a)", editableObjects: [categoryObject, accentObject("vertical-lines", "Vertical lines"), accentObject("outer-frame", "Outer frame"), accentObject("inner-frame", "Inner frame"), accentObject("gold-divider", "Gold divider")], Preview: GalaNoirPreview },
@@ -627,12 +595,12 @@ export const TICKET_TEMPLATES: (EventTemplate & { Preview: React.FC<PreviewProps
 // ─────────────────────────────────────────────
 const ALL_CATEGORIES = ["All", ...Array.from(new Set(TICKET_TEMPLATES.map((t) => t.category)))];
 
-interface TicketTemplateGalleryProps {
+interface TicketTemplateGalleryProps extends PreviewProps {
   onSelectTemplate: (template: EventTemplate) => void;
   selectedTemplateId?: string;
 }
 
-const TicketTemplateGallery = ({ onSelectTemplate, selectedTemplateId }: TicketTemplateGalleryProps) => {
+const TicketTemplateGallery = ({ onSelectTemplate, selectedTemplateId, ...preview }: TicketTemplateGalleryProps) => {
   const [activeCategory, setActiveCategory] = useState("All");
   const [search, setSearch] = useState("");
 
@@ -704,7 +672,7 @@ const TicketTemplateGallery = ({ onSelectTemplate, selectedTemplateId }: TicketT
 
                 {/* Unique CSS ticket preview — no props → defaults to placeholder text */}
                 <div className="p-2.5 pb-0">
-                  <Preview />
+                  <Preview {...preview} />
                 </div>
 
                 {/* Info */}

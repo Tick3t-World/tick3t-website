@@ -1,6 +1,6 @@
 import { StageSpotlight as Sparkles } from "../components/Tick3tIcons";
 import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import EventCard from "@/components/EventCard";
@@ -12,153 +12,35 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Search, Calendar, MapPin, Users, TrendingUp, SlidersHorizontal, X, ChevronDown, Tag } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useFollow } from "@/contexts/FollowContext";
-import { MOCK_ORGANIZERS } from "@/data/mockOrganizers";
-import { getPublishedEvents } from "@/lib/publishedEvents";
+import { categoryLabels, eventCardDetails, getPublishedEvents } from "@/lib/publishedEvents";
 
 const Events = () => {
-  const [searchTerm, setSearchTerm] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("All");
+  const [params] = useSearchParams();
+  const [searchTerm, setSearchTerm] = useState(params.get("search") ?? "");
+  const [selectedCategory, setSelectedCategory] = useState(categoryLabels[params.get("category") ?? ""] ?? "All");
   const [priceFilter, setPriceFilter] = useState("All");
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const { user } = useAuth();
-  const { following, clearUnread } = useFollow();
-  const [publishedEvents, setPublishedEvents] = useState<Array<{
-    id: string;
-    organizerId: string;
-    title: string;
-    date: string;
-    location: string;
-    price: string;
-    image: string;
-    attendees: number;
-    category: string;
-    available: number;
-    total: number;
-  }>>([]);
+  const { following, state: follows } = useFollow();
+  const [events, setEvents] = useState<ReturnType<typeof eventCardDetails>[]>([]);
+  const [catalogueError, setCatalogueError] = useState(false);
 
   useEffect(() => {
     let active = true;
-    void getPublishedEvents().then((serverEvents) => {
-      if (!active) return;
-      setPublishedEvents(serverEvents.map((event) => ({
-      id: event.id,
-      organizerId: event.organizerId,
-      title: event.title,
-      date: `${event.date} • ${event.time}`,
-      location: event.location,
-      price: `${event.currency === "USD" ? "$" : `${event.currency} `}${event.price}`,
-      image: event.image,
-      attendees: event.attendees,
-      category: event.category,
-      available: event.available,
-      total: event.total,
-      })));
+    getPublishedEvents().then(rows => {
+      if (active) setEvents(rows.map(eventCardDetails));
     }).catch(() => {
-      if (active) setPublishedEvents([]);
+      if (active) setCatalogueError(true);
     });
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, []);
-
-  // Clear unread notification when user lands on events page with follows
-  useEffect(() => {
-    if (following.length > 0) clearUnread();
-  }, []);
-
-  const mockEvents = [
-    {
-      id: "1",
-      organizerId: "org-bass",
-      title: "Bass Drop Festival 2024",
-      date: "March 15, 2024 • 9:00 PM",
-      location: "Miami Beach Arena",
-      price: "$120",
-      image: "https://images.unsplash.com/photo-1470813740244-df37b8c1edcb?w=400&h=300&fit=crop",
-      attendees: 2500,
-      category: "Music Festival",
-      available: 150,
-      total: 500
-    },
-    {
-      id: "2",
-      organizerId: "org-digitalart",
-      title: "Digital Art Rave",
-      date: "March 22, 2024 • 10:00 PM",
-      location: "Brooklyn Warehouse, NYC",
-      price: "$48",
-      image: "https://images.unsplash.com/photo-1500673922987-e212871fec22?w=400&h=300&fit=crop",
-      attendees: 800,
-      category: "Art & Culture",
-      available: 0,
-      total: 200
-    },
-    {
-      id: "3",
-      organizerId: "org-techevents",
-      title: "Tech Innovation Summit",
-      date: "March 28, 2024 • 9:00 AM",
-      location: "Silicon Valley Convention Center",
-      price: "$240",
-      image: "https://images.unsplash.com/photo-1540575467063-178a50c2df87?w=400&h=300&fit=crop",
-      attendees: 1200,
-      category: "Tech & Networking",
-      available: 300,
-      total: 400
-    },
-    {
-      id: "4",
-      organizerId: "org-gaming",
-      title: "Gaming Championship",
-      date: "April 5, 2024 • 2:00 PM",
-      location: "Los Angeles Arena",
-      price: "$72",
-      image: "https://images.unsplash.com/photo-1542751371-adc38448a05e?w=400&h=300&fit=crop",
-      attendees: 5000,
-      category: "Gaming",
-      available: 800,
-      total: 1000
-    },
-    {
-      id: "5",
-      organizerId: "org-beach",
-      title: "Beach Party Sunset",
-      date: "April 12, 2024 • 6:00 PM",
-      location: "Malibu Beach Club",
-      price: "$60",
-      image: "https://images.unsplash.com/photo-1544551763-46a013bb70d5?w=400&h=300&fit=crop",
-      attendees: 300,
-      category: "Beach Party",
-      available: 50,
-      total: 150
-    },
-    {
-      id: "6",
-      organizerId: "org-fashion",
-      title: "Fashion Week Gala",
-      date: "April 20, 2024 • 8:00 PM",
-      location: "Manhattan Design Center",
-      price: "$360",
-      image: "https://images.unsplash.com/photo-1469334031218-e382a71b716b?w=400&h=300&fit=crop",
-      attendees: 600,
-      category: "Fashion",
-      available: 25,
-      total: 100
-    }
-  ];
-  const events = [
-    ...publishedEvents,
-    ...mockEvents.filter(
-      (mockEvent) => !publishedEvents.some((event) => event.id === mockEvent.id),
-    ),
-  ];
 
   // Events from organisers the current user follows
   const forYouEvents = user
     ? events.filter((e) => following.includes(e.organizerId))
     : [];
 
-  const categories = ["All", "Music Festival", "Art & Culture", "Tech & Networking", "Gaming", "Beach Party", "Fashion"];
+  const categories = ["All", ...new Set(events.map(event => event.category))];
   const priceRanges = ["All", "Under $100", "$100 - $200", "Over $200"];
 
   const filteredEvents = events.filter(event => {
@@ -168,24 +50,27 @@ const Events = () => {
     
     let matchesPrice = true;
     if (priceFilter !== "All") {
-      const price = parseFloat(event.price.replace("$", ""));
+      if (event.saleStatus === "scheduled" || event.saleStatus === "closed") return false;
+      const price = Number(event.price.replace(/[^0-9.]/g, ""));
       if (priceFilter === "Under $100") matchesPrice = price < 100;
       else if (priceFilter === "$100 - $200") matchesPrice = price >= 100 && price <= 200;
       else if (priceFilter === "Over $200") matchesPrice = price > 200;
     }
     
-    return matchesSearch && matchesCategory && matchesPrice;
+    const city = params.get("city")?.replace(/-/g, " ").toLowerCase();
+    return matchesSearch && matchesCategory && matchesPrice && (!city || event.location.replace(/-/g, " ").toLowerCase().includes(city));
   });
 
   const liveEventsCount = events.length;
   const totalTicketsAvailable = events.reduce((sum, event) => sum + event.available, 0);
-  const totalRevenue = events.reduce((sum, event) => sum + (parseFloat(event.price.replace("$", "")) * (event.total - event.available)), 0).toFixed(0);
+
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-50 dark:from-slate-900 dark:via-slate-800 dark:to-slate-900">
       <Header />
       
       <main className="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {catalogueError && <p role="alert">Events could not be loaded. Please refresh to try again.</p>}
         {/* Hero Section */}
         <div className="text-center mb-12">
           <h1 className="text-4xl font-bold mb-4 bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
@@ -216,7 +101,7 @@ const Events = () => {
               <div className="flex h-9 w-9 items-center justify-center rounded-full bg-orange-500/10">
                 <MapPin className="h-4 w-4 text-orange-500" />
               </div>
-              <div className="text-2xl font-bold tracking-tight">6</div>
+              <div className="text-2xl font-bold tracking-tight">{new Set(events.map(event => event.locationCity).filter(Boolean)).size}</div>
               <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Cities</div>
             </div>
           </div>
@@ -358,6 +243,7 @@ const Events = () => {
 
 
         {/* "For You" section — shown when user follows at least one organiser */}
+        {follows.status === "error" && <button onClick={follows.retry}>Retry followed organizers</button>}
         {forYouEvents.length > 0 && (
           <div className="mb-8 space-y-4">
             <div className="flex items-center justify-between">
@@ -371,20 +257,20 @@ const Events = () => {
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {forYouEvents.map((event) => {
-                const org = MOCK_ORGANIZERS[event.organizerId];
+                const organizerName = event.organizer;
                 return (
                   <Link key={event.id} to={`/event/${event.id}`} className="block group">
                     <div className="relative overflow-hidden rounded-xl border bg-card shadow-sm hover:shadow-md transition-all duration-200 hover:-translate-y-0.5">
                       <div className="relative h-32 overflow-hidden">
-                        <img
+                        {event.image ? <img
                           src={event.image}
                           alt={event.title}
                           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                        />
+                        /> : <div aria-hidden="true" className="w-full h-full bg-gradient-to-br from-primary to-slate-900" />}
                         <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
                         <div className="absolute bottom-2 left-3 right-3 flex items-end justify-between">
                           <p className="text-xs text-white/80 truncate">{event.date}</p>
-                          {event.available === 0 && (
+                          {event.available === 0 && event.saleStatus !== "scheduled" && event.saleStatus !== "closed" && (
                             <Badge className="bg-red-500/90 text-white text-[10px] shrink-0">Sold out</Badge>
                           )}
                         </div>
@@ -396,11 +282,11 @@ const Events = () => {
                           <div className="flex items-center gap-1.5">
                             <div className="h-4 w-4 rounded-full bg-primary/20 flex items-center justify-center">
                               <span className="text-[8px] font-bold text-primary">
-                                {org?.name.charAt(0) ?? "?"}
+                                {organizerName.charAt(0) || "?"}
                               </span>
                             </div>
                             <span className="text-[11px] text-muted-foreground truncate max-w-[100px]">
-                              {org?.name ?? "Unknown"}
+                              {organizerName}
                             </span>
                           </div>
                           <FollowButton organizerId={event.organizerId} variant="pill" className="scale-90 origin-right" />
